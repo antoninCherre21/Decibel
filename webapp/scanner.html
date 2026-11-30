@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.mzstatic.com https:; media-src 'self' blob: https://audio-ssl.itunes.apple.com https:; connect-src 'self'; object-src 'none'; base-uri 'self';">
     <!-- PWA Meta tags -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0f172a">
@@ -12,10 +13,9 @@
     <title>Décibel - Scanner</title>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
-    <!-- PapaParse for CSV reading -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <!-- HTML5 QRCode Scanner -->
-    <script src="https://unpkg.com/html5-qrcode"></script>
+    <!-- HTML5 QRCode Scanner (hébergé localement, v2.3.8) -->
+    <script src="vendor/html5-qrcode.min.js" defer></script>
+    <script src="scanner.js" defer></script>
 
     <style>
         :root {
@@ -186,6 +186,12 @@
             border-radius: 30px;
         }
 
+        .audio-error {
+            color: #ef4444;
+            font-size: 0.95rem;
+            margin: 12px 0 0;
+        }
+
         .btn-next {
             margin-top: 30px;
             background: linear-gradient(135deg, var(--primary), var(--secondary));
@@ -275,152 +281,10 @@
 
                 <div id="audio-container"></div>
 
-                <button class="btn-next" onclick="restartScanner()">Scanner une autre carte</button>
+                <button id="btn-next" class="btn-next" type="button">Scanner une autre carte</button>
             </div>
         </div>
     </main>
-
-    <script>
-        // --- Variables Globales ---
-        const urlParams = new URLSearchParams(window.location.search);
-        const currentMode = urlParams.get('mode') || 'music'; // Mode par défaut
-        const DB_URL = `../modes/${currentMode}/db.json`;
-
-        let playlistData = [];
-        let html5QrcodeScanner = null;
-
-        // --- Éléments UI ---
-        const loadingScreen = document.getElementById('loading-screen');
-        const scannerScreen = document.getElementById('scanner-screen');
-        const playerScreen = document.getElementById('player-screen');
-
-        const playerCover = document.getElementById('player-cover');
-        const playerTitle = document.getElementById('player-title');
-        const playerArtist = document.getElementById('player-artist');
-        const audioContainer = document.getElementById('audio-container');
-        const loadingError = document.getElementById('loading-error');
-
-        // --- PWA Service Worker ---
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js').catch(err => {
-                    console.log('ServiceWorker registration failed: ', err);
-                });
-            });
-        }
-
-        // --- 1. Initialisation (Chargement du JSON) ---
-        async function initApp() {
-            try {
-                const response = await fetch(DB_URL);
-                if (!response.ok) throw new Error("Base de données introuvable");
-
-                playlistData = await response.json();
-                console.log(`Base de données chargée: ${playlistData.length} éléments.`);
-
-                // Masquer le chargement et afficher le scanner
-                loadingScreen.style.display = 'none';
-                startScanner();
-            } catch (err) {
-                loadingError.innerText = "Erreur de connexion à la base de données (" + currentMode + ").";
-                loadingError.style.display = "block";
-                console.error(err);
-            }
-        }
-
-        // --- 2. Scanner ---
-        function startScanner() {
-            playerScreen.style.display = 'none';
-            scannerScreen.style.display = 'flex';
-
-            // On vide l'audio pour éviter qu'il continue de jouer
-            audioContainer.innerHTML = '';
-
-            if (!html5QrcodeScanner) {
-                // Configuration du scanner pour utiliser la caméra arrière par défaut
-                html5QrcodeScanner = new Html5QrcodeScanner(
-                    "reader",
-                    { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
-                    /* verbose= */ false
-                );
-            }
-
-            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
-        }
-
-        function restartScanner() {
-            startScanner();
-        }
-
-        function onScanSuccess(decodedText, decodedResult) {
-            // Un scan réussi !
-            console.log(`Scan réussi: ${decodedText}`);
-
-            // Format attendu: "music_123" ou "movies_45"
-            const expectedPrefix = currentMode + "_";
-
-            if (decodedText.startsWith(expectedPrefix)) {
-                const musicId = decodedText.split("_")[1];
-
-                // Mettre le scanner en pause / l'arrêter
-                html5QrcodeScanner.clear().then(() => {
-                    playMusic(musicId);
-                }).catch(error => {
-                    console.error("Failed to clear html5QrcodeScanner. ", error);
-                    playMusic(musicId); // Fallback
-                });
-            } else {
-                // Si c'est un vieux QR code (https://...)
-                if (decodedText.includes("?id=")) {
-                    const params = new URLSearchParams(decodedText.split("?")[1]);
-                    const musicId = params.get("id");
-                    if (musicId) {
-                        html5QrcodeScanner.clear().then(() => playMusic(musicId));
-                    }
-                } else {
-                    alert("Format de QR code non reconnu pour ce jeu.");
-                }
-            }
-        }
-
-        function onScanFailure(error) {
-            // Ignoré en continu, on s'en fiche s'il ne lit rien sur le moment
-        }
-
-        // --- 3. Lecteur ---
-        function playMusic(id) {
-            scannerScreen.style.display = 'none';
-            playerScreen.style.display = 'flex';
-
-            const song = playlistData.find(row => row.ID === id || row.ID === parseInt(id));
-
-            if (song) {
-                playerTitle.innerText = song.Titre || "Titre inconnu";
-                playerArtist.innerText = song.Artiste || "Artiste inconnu";
-                playerCover.src = song.local_artwork_path || "img/LOGO.png"; // Fallback image
-
-                const audioSrc = song.local_preview_path;
-                const itunesSrc = song.preview_url_itunes;
-
-                audioContainer.innerHTML = `
-                    <audio controls autoplay>
-                        <source src="${audioSrc}" type="audio/mp4">
-                        <source src="${itunesSrc}" type="audio/mp4">
-                        Votre navigateur ne supporte pas la balise audio.
-                    </audio>
-                `;
-            } else {
-                playerTitle.innerText = "Erreur";
-                playerArtist.innerText = `Musique ID ${id} introuvable`;
-                playerCover.src = "img/LOGO.png";
-                audioContainer.innerHTML = '';
-            }
-        }
-
-        // --- Lancement ---
-        document.addEventListener('DOMContentLoaded', initApp);
-
-    </script>
 </body>
 
 </html>
