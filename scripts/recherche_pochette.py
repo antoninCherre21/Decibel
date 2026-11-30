@@ -1,7 +1,7 @@
 import requests
 import os
 import shutil
-from utils import get_mode_arg, get_paths, load_json, save_json, safe_filename
+from utils import get_mode_arg, get_paths, load_json, save_json, safe_filename, safe_resolve_within, is_safe_http_url
 
 
 def search_artwork():
@@ -50,7 +50,7 @@ def search_artwork():
     params = {"term": f"{titre} {artiste}", "media": "music", "entity": "song", "limit": 20}
 
     try:
-        response = requests.get(url, params=params)
+        response = requests.get(url, params=params, timeout=10)
         response.raise_for_status()
         results = response.json().get("results", [])
     except requests.RequestException as e:
@@ -73,8 +73,11 @@ def search_artwork():
         if not artwork_url_100:
             continue
         artwork_url_hq = artwork_url_100.replace("100x100bb.jpg", "600x600bb.jpg")
+        if not is_safe_http_url(artwork_url_hq):
+            choices.append(None)
+            continue
         try:
-            img_resp = requests.get(artwork_url_hq)
+            img_resp = requests.get(artwork_url_hq, timeout=10)
             img_resp.raise_for_status()
             filepath = os.path.join(temp_dir, f"temp_{i+1}.jpg")
             with open(filepath, "wb") as f:
@@ -98,11 +101,16 @@ def search_artwork():
                 if not local_path:
                     t_clean = safe_filename(str(titre))
                     a_clean = safe_filename(str(artiste))
-                    local_path = f"../modes/{mode}/assets/pochettes/{song_id}_{t_clean}_{a_clean}.jpg"
-                    songs[original_idx]['local_artwork_path'] = local_path
+                    filename = f"{song_id}_{t_clean}_{a_clean}.jpg"
+                else:
+                    filename = os.path.basename(str(local_path))
 
-                target_filepath = os.path.join(paths["base"], local_path.replace('../', ''))
-                os.makedirs(os.path.dirname(target_filepath), exist_ok=True)
+                target_filepath = safe_resolve_within(paths["pochettes"], filename)
+                if not target_filepath:
+                    print("Erreur : chemin de pochette invalide.")
+                    break
+                songs[original_idx]['local_artwork_path'] = f"../modes/{mode}/assets/pochettes/{os.path.basename(target_filepath)}"
+                os.makedirs(paths["pochettes"], exist_ok=True)
                 shutil.copy(temp_filepath, target_filepath)
                 print(f"\n[+] Pochette remplacée : {target_filepath}")
 

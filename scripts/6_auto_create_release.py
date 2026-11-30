@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
 """
-6_auto_create_release.py — Crée/met à jour les Releases GitHub Décibel.
+6_auto_create_release.py — Construit les packs ZIP imprimables et publie/met à jour
+les Releases GitHub Décibel (ou les exporte localement pour un serveur personnel).
 
-Usage:
+Architecture des Releases :
+  - regles-du-jeu           : Règles du jeu (PDF dans docs/regles/) [rolling]
+  - <mode>-jetons           : Planches PDF (ou PNG) des jetons [rolling]
+  - <mode>-cartes-chances   : Planches PDF des cartes Chance [rolling]
+  - <mode>-pack-XXX         : Pack incrémental des nouvelles cartes uniquement [immuable]
+  - <mode>-extraits-complet : Toutes les planches d'extraits du mode [rolling]
+  - <mode>-complet          : Pack Tout-en-Un du mode (règles + jetons + chances + extraits) [rolling]
+  - all-complet             : Pack Global tous modes confondus [rolling]
+
+Exemples d'usage :
     python scripts/6_auto_create_release.py --mode music
     python scripts/6_auto_create_release.py --mode music --dry-run
-    python scripts/6_auto_create_release.py --all-modes   # Met à jour le pack global tous modes
+    python scripts/6_auto_create_release.py --mode music --local-only
+    python scripts/6_auto_create_release.py --mode music --only regles
+    python scripts/6_auto_create_release.py --all-modes
 """
 
 import os
@@ -32,22 +44,44 @@ def check_gh():
             print("❌  gh CLI non authentifié. Lancez : gh auth login")
             sys.exit(1)
     except FileNotFoundError:
-        print("❌  gh CLI introuvable. Installez-le : https://cli.github.com/")
+        print("❌  gh CLI introuvable. Installez-le (https://cli.github.com/) ou utilisez --local-only.")
         sys.exit(1)
 
 
-def make_zip(pdf_paths, zip_path):
-    """Crée un ZIP contenant les PDFs donnés (noms de fichiers seulement, pas de sous-dossiers)."""
-    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for p in pdf_paths:
-            if os.path.exists(p):
-                zf.write(p, os.path.basename(p))
+def list_files_with_ext(directory: str, extensions: tuple) -> list:
+    """Retourne les chemins triés des fichiers ayant une des extensions données dans directory."""
+    if not directory or not os.path.isdir(directory):
+        return []
+    return sorted([
+        os.path.join(directory, f)
+        for f in os.listdir(directory)
+        if f.lower().endswith(extensions) and os.path.isfile(os.path.join(directory, f))
+    ])
+
+
+def make_structured_zip(entries: list, zip_path: str, dry_run: bool = False) -> str:
+    """
+    Crée un ZIP propre avec arborescence interne.
+    entries : liste de tuples (chemin_local, chemin_dans_zip)
+    """
+    if dry_run:
+        existing = sum(1 for src_path, _ in entries if os.path.exists(src_path))
+        print(f"   📦 [DRY-RUN] ZIP simulé : {os.path.basename(zip_path)} ({existing} fichier(s))")
+        return zip_path
+
+    os.makedirs(os.path.dirname(os.path.abspath(zip_path)), exist_ok=True)
+    added = 0
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for src_path, arcname in entries:
+            if os.path.exists(src_path):
+                zf.write(src_path, arcname)
+                added += 1
     size_mb = os.path.getsize(zip_path) / 1_048_576
-    print(f"   📦 ZIP créé : {os.path.basename(zip_path)} ({size_mb:.1f} Mo, {len(pdf_paths)} PDF)")
+    print(f"   📦 ZIP créé : {os.path.basename(zip_path)} ({size_mb:.1f} Mo, {added} fichier(s))")
     return zip_path
 
 
-def release_exists(tag):
+def release_exists(tag: str) -> bool:
     r = subprocess.run(
         ["gh", "release", "view", tag, "--repo", GITHUB_REPO],
         capture_output=True
@@ -55,22 +89,28 @@ def release_exists(tag):
     return r.returncode == 0
 
 
-def publish_release(tag, title, notes, assets, update=False, latest=False, dry_run=False):
-    """Crée ou met à jour une Release GitHub."""
+def publish_release(tag, title, notes, assets, update=False, latest=False, dry_run=False, local_only=False):
+    """Crée ou met à jour une Release GitHub (ou ignore la publication si --local-only / --dry-run)."""
+    if local_only:
+        print(f"   [LOCAL-ONLY] Archive prête pour la release '{tag}' → {', '.join(assets)}")
+        return True
+
     if dry_run:
         action = "màj" if update else "création"
-        print(f"   [DRY-RUN] {action} release → {tag}")
+        print(f"   [DRY-RUN] {action} release → {tag} ({len(assets)} asset(s))")
         return True
 
     if update and release_exists(tag):
-        # Mettre à jour titre + notes
-        subprocess.run([
+        r_edit = subprocess.run([
             "gh", "release", "edit", tag,
             "--repo", GITHUB_REPO,
             "--title", title,
             "--notes", notes,
-        ], capture_output=True)
-        # Remplacer les assets
+        ], capture_output=True, text=True)
+        if r_edit.returncode != 0:
+            print(f"   ⚠️  Erreur édition release {tag} : {r_edit.stderr.strip()}")
+            return False
+
         r = subprocess.run(
             ["gh", "release", "upload", tag, "--repo", GITHUB_REPO, "--clobber"] + assets,
             capture_output=True, text=True
@@ -86,25 +126,74 @@ def publish_release(tag, title, notes, assets, update=False, latest=False, dry_r
         )
 
     if r.returncode != 0:
-        print(f"   ⚠️  Erreur : {r.stderr.strip()}")
+        print(f"   ⚠️  Erreur publication {tag} : {r.stderr.strip()}")
         return False
     return True
 
 
 # ─────────────────────────── Notes ──────────────────────────────
 
+def notes_regles(nb_files, date_str):
+    return f"""## 📖 Règles du Jeu — Décibel
+
+Ce pack contient les règles officielles de Décibel prêtes à imprimer.
+
+### Contenu
+- **{nb_files} fichier(s) PDF** des règles du jeu
+- Mis à jour le : {date_str}
+
+### Jouer
+🌐 {WEBAPP_URL}
+"""
+
+
+def notes_jetons(mode, nb_files, is_pdf, date_str):
+    kind = "planche(s) PDF prête(s) à imprimer" if is_pdf else "visuel(s) PNG haute définition"
+    return f"""## 🪙 Jetons — Mode {mode.capitalize()}
+
+Ce pack contient les jetons du mode **{mode.capitalize()}**.
+
+### Contenu
+- **{nb_files} {kind}**
+- Mis à jour le : {date_str}
+
+### Guide d'impression
+→ [Documentation des Releases](https://github.com/{GITHUB_REPO}/blob/main/docs/RELEASES.md)
+
+### Jouer
+🌐 {WEBAPP_URL}
+"""
+
+
+def notes_chances(mode, nb_planches, date_str):
+    return f"""## 🃏 Cartes Chance — Mode {mode.capitalize()}
+
+Ce pack contient l'ensemble des planches de **Cartes Chance** (recto/verso).
+
+### Contenu
+- **{nb_planches} planche(s) PDF** (A4 paysage, recto/verso, 8 cartes par page)
+- Mis à jour le : {date_str}
+
+### Guide d'impression
+→ [Documentation des Releases](https://github.com/{GITHUB_REPO}/blob/main/docs/RELEASES.md)
+
+### Jouer
+🌐 {WEBAPP_URL}
+"""
+
+
 def notes_pack(mode, pack_num, new_cards, new_planches):
     planche_list = "\n".join(f"- `{p['fichier']}`" for p in new_planches)
-    return f"""## 🎵 Pack {pack_num} — Mode {mode.capitalize()}
+    return f"""## 🎵 Pack {pack_num:03d} (Nouveautés) — Mode {mode.capitalize()}
 
-**{new_cards} nouvelles cartes** ajoutées dans ce pack.
+**+{new_cards} nouvelles cartes** ajoutées dans cette extension.
 
 ### Contenu
 - {len(new_planches)} planche(s) PDF — format A4, recto/verso, 6 cartes par page
 {planche_list}
 
 ### Utilisation
-Imprimez uniquement ces planches pour compléter votre collection existante.
+Imprimez **uniquement ce pack** pour compléter votre jeu existant sans réimprimer les anciennes cartes.
 → [Guide d'impression](https://github.com/{GITHUB_REPO}#%EF%B8%8F-comment-imprimer-ses-cartes-)
 
 ### Jouer
@@ -112,17 +201,36 @@ Imprimez uniquement ces planches pour compléter votre collection existante.
 """
 
 
-def notes_complet(mode, total_cards, nb_planches, date_str):
-    return f"""## 🎵 Pack Complet — Mode {mode.capitalize()}
+def notes_extraits_complet(mode, total_cards, nb_planches, date_str):
+    return f"""## 🎵 Toutes les Cartes Extraits — Mode {mode.capitalize()}
 
-Ce pack contient **la totalité des cartes** du mode, toujours à jour.
+Ce pack contient **uniquement toutes les cartes musicales/extraits** du mode (sans les règles, jetons ni cartes Chance).
 
 ### Contenu
 - **{total_cards} cartes** au total
-- {nb_planches} planches PDF (A4, recto/verso, 6 cartes par page)
+- **{nb_planches} planches PDF** (A4, recto/verso, 6 cartes par page)
 - Mis à jour le : {date_str}
 
-> ⚠️ Ce pack est remplacé à chaque ajout. Pour ne télécharger que les nouveautés, utilisez les packs incrémentiaux (`{mode}-pack-XXX`).
+> ℹ️ Pour ne télécharger que les nouveautés ajoutées récemment, utilisez les packs incrémentaux (`{mode}-pack-XXX`).
+
+### Jouer
+🌐 {WEBAPP_URL}
+"""
+
+
+def notes_complet(mode, total_cards, nb_extraits, nb_chances, nb_jetons, nb_regles, date_str):
+    return f"""## 📦 Pack Complet Tout-en-Un — Mode {mode.capitalize()}
+
+Ce pack contient **tout le nécessaire pour imprimer et jouer** au mode {mode.capitalize()} dès aujourd'hui.
+
+### Contenu (organisé par dossiers dans le ZIP)
+- `extraits/` : **{total_cards} cartes** ({nb_extraits} planche(s) PDF)
+- `cartes_chances/` : **{nb_chances} planche(s) PDF**
+- `jetons/` : **{nb_jetons} fichier(s)**
+- `regles/` : **{nb_regles} fichier(s) PDF**
+- Mis à jour le : {date_str}
+
+> ⚠️ Ce pack est automatiquement mis à jour à chaque ajout de nouvelles cartes. Si vous possédez déjà le jeu imprimé, téléchargez uniquement le dernier pack incrémental (`{mode}-pack-XXX`).
 
 ### Imprimer
 → [Guide d'impression](https://github.com/{GITHUB_REPO}#%EF%B8%8F-comment-imprimer-ses-cartes-)
@@ -132,152 +240,285 @@ Ce pack contient **la totalité des cartes** du mode, toujours à jour.
 """
 
 
-def notes_all(modes_summary, date_str):
+def notes_all(modes_summary, nb_regles, date_str):
     lines = "\n".join(f"- **{m}** : {c} cartes" for m, c in modes_summary)
     total = sum(c for _, c in modes_summary)
     return f"""## 🎮 Pack Global — Tous les Modes
 
-Ce pack regroupe **tous les modes de jeu** en un seul téléchargement.
+Ce pack regroupe **tous les modes de jeu** (règles, jetons, cartes Chance et extraits) en un seul téléchargement, rangés par dossiers.
 
 ### Contenu
 {lines}
-**Total : {total} cartes**
+- **Règles du jeu** : {nb_regles} fichier(s)
+- **Total : {total} cartes**
 - Mis à jour le : {date_str}
-
-### Imprimer
-→ [Guide d'impression](https://github.com/{GITHUB_REPO}#%EF%B8%8F-comment-imprimer-ses-cartes-)
 
 ### Jouer
 🌐 {WEBAPP_URL}
 """
 
 
+# ─────────────────────────── Collecte ───────────────────────────
+
+def collect_mode_assets(mode: str) -> dict:
+    """Collecte tous les assets imprimables disponibles pour un mode."""
+    paths = get_paths(mode)
+    tracking = load_json(paths["planches_suivi"], default={"planches": [], "release_packs": []})
+    tracking.setdefault("planches", [])
+    tracking.setdefault("release_packs", [])
+
+    published_ids = {pid for pack in tracking["release_packs"] for pid in pack.get("planche_ids", [])}
+
+    available_extraits = []
+    new_extraits = []
+    for p in tracking["planches"]:
+        pdf_path = os.path.join(paths["planches_extraits"], p["fichier"])
+        if os.path.exists(pdf_path):
+            available_extraits.append((p, pdf_path))
+            if p["planche"] not in published_ids:
+                new_extraits.append((p, pdf_path))
+
+    chances_pdfs = list_files_with_ext(paths["planches_chances"], (".pdf",))
+
+    jetons_pdfs = list_files_with_ext(paths["planches_jetons"], (".pdf",))
+    jetons_is_pdf = bool(jetons_pdfs)
+    jetons_files = jetons_pdfs if jetons_is_pdf else list_files_with_ext(paths["jetons_img"], (".png", ".jpg", ".jpeg"))
+
+    regles_pdfs = list_files_with_ext(paths["regles"], (".pdf",))
+
+    return {
+        "paths": paths,
+        "tracking": tracking,
+        "available_extraits": available_extraits,
+        "new_extraits": new_extraits,
+        "chances_pdfs": chances_pdfs,
+        "jetons_files": jetons_files,
+        "jetons_is_pdf": jetons_is_pdf,
+        "regles_pdfs": regles_pdfs,
+    }
+
+
 # ─────────────────────────── Core ───────────────────────────────
 
-def process_mode(mode, dry_run=False, complete_only=False):
-    """Traite un mode : pack incrémental + pack complet."""
-    paths = get_paths(mode)
-    planches_dir = paths.get("planches_extraits", os.path.join(paths["planches"], "extraits"))
-    planches_chances_dir = paths.get("planches_chances", os.path.join(paths["planches"], "chances"))
-    tracking = load_json(paths["planches_suivi"], default={"planches": [], "release_packs": []})
-    all_planches = tracking.get("planches", [])
-    release_packs = tracking.get("release_packs", [])
+def publish_regles(regles_pdfs, out_dir, date_str, dry_run=False, local_only=False):
+    if not regles_pdfs:
+        print("\n  ℹ️  Aucun PDF de règles trouvé dans docs/regles/ → release 'regles-du-jeu' ignorée.")
+        return
+    zip_path = os.path.join(out_dir, "decibel_regles_du_jeu.zip")
+    entries = [(p, os.path.basename(p)) for p in regles_pdfs]
+    make_structured_zip(entries, zip_path, dry_run=dry_run)
+    print("\n  ▶ Mise à jour release : regles-du-jeu")
+    ok = publish_release(
+        "regles-du-jeu",
+        "📖 Décibel — Règles du Jeu",
+        notes_regles(len(regles_pdfs), date_str),
+        [zip_path],
+        update=True,
+        dry_run=dry_run,
+        local_only=local_only,
+    )
+    if ok:
+        print("  ✅ Règles publiées → regles-du-jeu")
 
-    # IDs déjà publiés dans un pack
-    published_ids = {pid for pack in release_packs for pid in pack.get("planche_ids", [])}
 
-    available = []       # (meta_dict, pdf_path)
-    new_planches = []
-
-    for p in all_planches:
-        pdf_path = os.path.join(planches_dir, p["fichier"])
-        if os.path.exists(pdf_path):
-            available.append((p, pdf_path))
-            if p["planche"] not in published_ids:
-                new_planches.append((p, pdf_path))
+def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, complete_only=False):
+    """Traite un mode selon les composants demandés."""
+    data = collect_mode_assets(mode)
+    paths = data["paths"]
+    tracking = data["tracking"]
+    available = data["available_extraits"]
+    new_planches = data["new_extraits"]
+    chances_pdfs = data["chances_pdfs"]
+    jetons_files = data["jetons_files"]
+    jetons_is_pdf = data["jetons_is_pdf"]
+    regles_pdfs = data["regles_pdfs"]
 
     total_cards = sum(len(p[0].get("card_ids", [])) for p in available)
     new_cards = sum(len(p[0].get("card_ids", [])) for p in new_planches)
     date_str = datetime.now().strftime("%d/%m/%Y")
 
-    print(f"\n{'─'*50}")
+    print(f"\n{'─' * 55}")
     print(f"  Mode : {mode.upper()}")
-    print(f"  Planches disponibles  : {len(available)} ({total_cards} cartes)")
-    print(f"  Nouvelles non publiées: {len(new_planches)} ({new_cards} cartes)")
+    print(f"  Extraits disponibles   : {len(available)} planches ({total_cards} cartes)")
+    print(f"  Nouveaux non publiés   : {len(new_planches)} planches ({new_cards} cartes)")
+    print(f"  Cartes Chance (PDF)    : {len(chances_pdfs)}")
+    print(f"  Jetons ({'PDF' if jetons_is_pdf else 'PNG'})          : {len(jetons_files)}")
+    print(f"  Règles du jeu (PDF)    : {len(regles_pdfs)}")
 
-    # ── Pack incrémental ──────────────────────────────────────
-    if not complete_only and new_planches:
-        pack_num = len(release_packs) + 1
-        tag = f"{mode}-pack-{pack_num:03d}"
-        title = f"🎵 {mode.capitalize()} — Pack {pack_num} (+{new_cards} cartes · {date_str})"
-        zip_path = os.path.join(planches_dir, f"pack_{pack_num:03d}_{mode}.zip")
-        make_zip([p[1] for p in new_planches], zip_path)
+    # 1. Règles du jeu
+    if only in ("all", "regles"):
+        publish_regles(regles_pdfs, out_dir, date_str, dry_run=dry_run, local_only=local_only)
 
-        print(f"\n  ▶ Création release incrémentale : {tag}")
-        ok = publish_release(tag, title,
-                             notes_pack(mode, pack_num, new_cards, [p[0] for p in new_planches]),
-                             [zip_path], update=False, dry_run=dry_run)
-        if ok and not dry_run:
-            tracking["release_packs"].append({
-                "pack": pack_num,
-                "tag": tag,
-                "date": datetime.now().strftime("%Y-%m-%d"),
-                "planche_ids": [p[0]["planche"] for p in new_planches],
-                "cards_count": new_cards,
-            })
-            save_json(tracking, paths["planches_suivi"])
-            print(f"  ✅ Pack {pack_num} publié → {tag}")
-    elif not complete_only:
-        print("\n  ℹ️  Aucune nouvelle planche → pas de pack incrémental.")
+    # 2. Jetons
+    if only in ("all", "jetons"):
+        if jetons_files:
+            tag_j = f"{mode}-jetons"
+            zip_j = os.path.join(out_dir, f"pack_jetons_{mode}.zip")
+            make_structured_zip([(p, os.path.basename(p)) for p in jetons_files], zip_j, dry_run=dry_run)
+            print(f"\n  ▶ Mise à jour release : {tag_j}")
+            ok = publish_release(
+                tag_j,
+                f"🪙 {mode.capitalize()} — Jetons",
+                notes_jetons(mode, len(jetons_files), jetons_is_pdf, date_str),
+                [zip_j],
+                update=True,
+                dry_run=dry_run,
+                local_only=local_only,
+            )
+            if ok:
+                print(f"  ✅ Jetons mis à jour → {tag_j}")
+        else:
+            print("\n  ℹ️  Aucun fichier de jetons trouvé → release jetons ignorée.")
 
-    # ── Pack complet ──────────────────────────────────────────
-    if available:
-        tag_c = f"{mode}-complet"
-        title_c = f"🎵 {mode.capitalize()} — Pack Complet ({total_cards} cartes)"
-        zip_c = os.path.join(paths["planches"], f"pack_complet_{mode}.zip")
-        
-        all_pdfs = [p[1] for p in available]
-        # Ajouter les planches chances s'il y en a
-        if os.path.exists(planches_chances_dir):
-            for f in os.listdir(planches_chances_dir):
-                if f.endswith(".pdf"):
-                    all_pdfs.append(os.path.join(planches_chances_dir, f))
-                    
-        make_zip(all_pdfs, zip_c)
+    # 3. Cartes Chance
+    if only in ("all", "chances"):
+        if chances_pdfs:
+            tag_ch = f"{mode}-cartes-chances"
+            zip_ch = os.path.join(out_dir, f"pack_cartes_chances_{mode}.zip")
+            make_structured_zip([(p, os.path.basename(p)) for p in chances_pdfs], zip_ch, dry_run=dry_run)
+            print(f"\n  ▶ Mise à jour release : {tag_ch}")
+            ok = publish_release(
+                tag_ch,
+                f"🃏 {mode.capitalize()} — Cartes Chance",
+                notes_chances(mode, len(chances_pdfs), date_str),
+                [zip_ch],
+                update=True,
+                dry_run=dry_run,
+                local_only=local_only,
+            )
+            if ok:
+                print(f"  ✅ Cartes Chance mises à jour → {tag_ch}")
+        else:
+            print("\n  ℹ️  Aucune planche de cartes Chance trouvée → release ignorée.")
 
-        print(f"\n  ▶ Mise à jour pack complet : {tag_c}")
-        ok = publish_release(tag_c, title_c,
-                             notes_complet(mode, total_cards, len(available), date_str),
-                             [zip_c], update=True, dry_run=dry_run)
-        if ok:
-            print(f"  ✅ Pack complet mis à jour → {tag_c}")
+    # 4. Pack incrémental d'extraits + Extraits complets
+    if only in ("all", "extraits"):
+        if not complete_only and new_planches:
+            pack_num = len(tracking["release_packs"]) + 1
+            tag = f"{mode}-pack-{pack_num:03d}"
+            title = f"🎵 {mode.capitalize()} — Pack {pack_num:03d} (+{new_cards} cartes · {date_str})"
+            zip_path = os.path.join(out_dir, f"pack_{pack_num:03d}_{mode}.zip")
+            make_structured_zip([(p[1], os.path.basename(p[1])) for p in new_planches], zip_path, dry_run=dry_run)
 
-    return mode, total_cards, [p[1] for p in available]
+            print(f"\n  ▶ Création release incrémentale : {tag}")
+            ok = publish_release(
+                tag,
+                title,
+                notes_pack(mode, pack_num, new_cards, [p[0] for p in new_planches]),
+                [zip_path],
+                update=False,
+                dry_run=dry_run,
+                local_only=local_only,
+            )
+            if ok and not dry_run and not local_only:
+                tracking["release_packs"].append({
+                    "pack": pack_num,
+                    "tag": tag,
+                    "date": datetime.now().strftime("%Y-%m-%d"),
+                    "planche_ids": [p[0]["planche"] for p in new_planches],
+                    "cards_count": new_cards,
+                })
+                save_json(tracking, paths["planches_suivi"])
+                print(f"  ✅ Pack {pack_num:03d} publié et enregistré → {tag}")
+        elif not complete_only:
+            print("\n  ℹ️  Aucune nouvelle planche d'extraits → pas de pack incrémental.")
+
+        if available:
+            tag_ex = f"{mode}-extraits-complet"
+            zip_ex = os.path.join(out_dir, f"pack_extraits_complet_{mode}.zip")
+            make_structured_zip([(p[1], os.path.basename(p[1])) for p in available], zip_ex, dry_run=dry_run)
+            print(f"\n  ▶ Mise à jour release extraits complets : {tag_ex}")
+            ok = publish_release(
+                tag_ex,
+                f"🎵 {mode.capitalize()} — Toutes les Cartes Extraits ({total_cards} cartes)",
+                notes_extraits_complet(mode, total_cards, len(available), date_str),
+                [zip_ex],
+                update=True,
+                dry_run=dry_run,
+                local_only=local_only,
+            )
+            if ok:
+                print(f"  ✅ Extraits complets mis à jour → {tag_ex}")
+
+    # 5. Pack Complet Tout-en-Un du mode
+    if only in ("all", "complet"):
+        entries = []
+        entries.extend((p[1], f"extraits/{os.path.basename(p[1])}") for p in available)
+        entries.extend((p, f"cartes_chances/{os.path.basename(p)}") for p in chances_pdfs)
+        entries.extend((p, f"jetons/{os.path.basename(p)}") for p in jetons_files)
+        entries.extend((p, f"regles/{os.path.basename(p)}") for p in regles_pdfs)
+
+        if entries:
+            tag_c = f"{mode}-complet"
+            title_c = f"📦 {mode.capitalize()} — Pack Complet ({total_cards} cartes)"
+            zip_c = os.path.join(out_dir, f"pack_complet_{mode}.zip")
+            make_structured_zip(entries, zip_c, dry_run=dry_run)
+
+            print(f"\n  ▶ Mise à jour pack complet : {tag_c}")
+            ok = publish_release(
+                tag_c,
+                title_c,
+                notes_complet(
+                    mode,
+                    total_cards,
+                    len(available),
+                    len(chances_pdfs),
+                    len(jetons_files),
+                    len(regles_pdfs),
+                    date_str,
+                ),
+                [zip_c],
+                update=True,
+                latest=True,
+                dry_run=dry_run,
+                local_only=local_only,
+            )
+            if ok:
+                print(f"  ✅ Pack complet mis à jour → {tag_c}")
 
 
-def process_all_modes(dry_run=False):
-    """Met à jour le pack global tous modes."""
+def process_all_modes(out_dir, dry_run=False, local_only=False):
+    """Met à jour le pack global tous modes avec une arborescence propre par mode."""
     modes = get_available_modes()
-    all_pdfs = []
+    entries = []
     summary = []
     date_str = datetime.now().strftime("%d/%m/%Y")
+    regles_pdfs = []
 
     for mode in modes:
-        paths = get_paths(mode)
-        tracking = load_json(paths["planches_suivi"], default={"planches": []})
-        planches_dir = paths.get("planches_extraits", os.path.join(paths["planches"], "extraits"))
-        planches_chances_dir = paths.get("planches_chances", os.path.join(paths["planches"], "chances"))
-        total = 0
-        for p in tracking.get("planches", []):
-            pdf_path = os.path.join(planches_dir, p["fichier"])
-            if os.path.exists(pdf_path):
-                all_pdfs.append(pdf_path)
-                total += len(p.get("card_ids", []))
-        
-        if os.path.exists(planches_chances_dir):
-            for f in os.listdir(planches_chances_dir):
-                if f.endswith(".pdf"):
-                    all_pdfs.append(os.path.join(planches_chances_dir, f))
+        data = collect_mode_assets(mode)
+        if not regles_pdfs:
+            regles_pdfs = data["regles_pdfs"]
 
+        total = sum(len(p[0].get("card_ids", [])) for p in data["available_extraits"])
+        entries.extend((p[1], f"{mode}/extraits/{os.path.basename(p[1])}") for p in data["available_extraits"])
+        entries.extend((p, f"{mode}/cartes_chances/{os.path.basename(p)}") for p in data["chances_pdfs"])
+        entries.extend((p, f"{mode}/jetons/{os.path.basename(p)}") for p in data["jetons_files"])
         summary.append((mode, total))
 
-    if not all_pdfs:
+    entries.extend((p, f"regles/{os.path.basename(p)}") for p in regles_pdfs)
+
+    if not entries:
         print("❌ Aucune planche trouvée dans les modes disponibles.")
         return
 
-    # Créer le ZIP global dans le dossier du premier mode (ou racine)
-    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    zip_all = os.path.join(base, "pack_complet_all_modes.zip")
-    make_zip(all_pdfs, zip_all)
+    zip_all = os.path.join(out_dir, "pack_complet_all_modes.zip")
+    make_structured_zip(entries, zip_all, dry_run=dry_run)
 
     total_all = sum(c for _, c in summary)
     tag = "all-complet"
     title = f"🎮 Tous les Modes — Pack Complet ({total_all} cartes)"
 
     print(f"\n  ▶ Mise à jour pack global : {tag}")
-    ok = publish_release(tag, title,
-                         notes_all(summary, date_str),
-                         [zip_all], update=True, dry_run=dry_run)
+    ok = publish_release(
+        tag,
+        title,
+        notes_all(summary, len(regles_pdfs), date_str),
+        [zip_all],
+        update=True,
+        dry_run=dry_run,
+        local_only=local_only,
+    )
     if ok:
         print(f"  ✅ Pack global mis à jour → {tag}")
 
@@ -285,30 +526,51 @@ def process_all_modes(dry_run=False):
 # ─────────────────────────── Main ───────────────────────────────
 
 def main():
+    available_modes = get_available_modes()
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    default_out_dir = os.path.join(base_dir, "dist_releases")
+
     parser = argparse.ArgumentParser(
-        description="Crée/met à jour les Releases GitHub Décibel"
+        description="Construit les packs ZIP et publie/met à jour les Releases GitHub Décibel"
     )
-    parser.add_argument("--mode", type=str,
-                        help="Mode à publier (ex: music). Omettez avec --all-modes.")
+    parser.add_argument("--mode", type=str, choices=available_modes,
+                        help=f"Mode à publier ({', '.join(available_modes)}). Omettez avec --all-modes.")
     parser.add_argument("--all-modes", action="store_true",
                         help="Met à jour le pack global tous modes uniquement.")
+    parser.add_argument("--only", type=str,
+                        choices=["all", "regles", "jetons", "chances", "extraits", "complet"],
+                        default="all",
+                        help="Composant spécifique à publier (défaut: all).")
     parser.add_argument("--complete-only", action="store_true",
-                        help="Met à jour uniquement le pack complet (pas de nouveau pack incrémental).")
+                        help="Ne crée pas de nouveau pack incrémental (met à jour uniquement les packs complets).")
+    parser.add_argument("--output-dir", type=str, default=default_out_dir,
+                        help="Dossier de sortie des archives ZIP (défaut: dist_releases/).")
+    parser.add_argument("--local-only", action="store_true",
+                        help="Génère les ZIP localement sans appeler GitHub (idéal pour transfert vers un serveur personnel).")
     parser.add_argument("--dry-run", action="store_true",
-                        help="Simule sans appeler l'API GitHub.")
+                        help="Simule sans créer/modifier de Release GitHub.")
     args = parser.parse_args()
 
     if not args.mode and not args.all_modes:
         parser.print_help()
         sys.exit(1)
 
-    if not args.dry_run:
+    os.makedirs(args.output_dir, exist_ok=True)
+
+    if not args.dry_run and not args.local_only:
         check_gh()
 
     if args.all_modes:
-        process_all_modes(dry_run=args.dry_run)
+        process_all_modes(args.output_dir, dry_run=args.dry_run, local_only=args.local_only)
     else:
-        process_mode(args.mode, dry_run=args.dry_run, complete_only=args.complete_only)
+        process_mode(
+            args.mode,
+            args.output_dir,
+            only=args.only,
+            dry_run=args.dry_run,
+            local_only=args.local_only,
+            complete_only=args.complete_only,
+        )
 
     print("\n🎉 Terminé !")
 

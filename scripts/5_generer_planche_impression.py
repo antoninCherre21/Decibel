@@ -1,15 +1,10 @@
 from PIL import Image, ImageDraw
 import os
-import argparse
-from utils import get_paths, load_json, save_json
+from utils import get_mode_arg, get_paths, load_json, save_json
 
 
 def generate_pdf():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", type=str, default="music", help="Mode de jeu")
-    args = parser.parse_args()
-
-    mode = args.mode
+    mode = get_mode_arg()
     paths = get_paths(mode)
     INPUT_DIR = paths["cartes"]
     PLANCHES_DIR = paths["planches_extraits"]
@@ -103,7 +98,7 @@ def generate_pdf():
         try:
             sample_img = Image.open(cards[chunk[0]]['recto']).convert("RGB")
             bg_color = sample_img.getpixel((10, 10))
-        except:
+        except Exception:
             pass
 
         page_recto = Image.new("RGB", (A4_WIDTH, A4_HEIGHT), "white")

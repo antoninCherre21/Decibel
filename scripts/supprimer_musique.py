@@ -1,5 +1,5 @@
 import os
-from utils import get_mode_arg, get_paths, load_json, save_json, safe_filename
+from utils import get_mode_arg, get_paths, load_json, save_json, safe_resolve_within
 
 
 def main():
@@ -29,15 +29,12 @@ def main():
         return
 
     print(f"\nSuppression des fichiers pour l'ID {id_to_delete}...")
-    base = paths["base"]
 
-    for field in ('local_preview_path', 'local_artwork_path'):
-        rel = str(target.get(field, '')).replace('../', '')
-        if rel:
-            abs_path = os.path.join(base, rel)
-            if os.path.exists(abs_path):
-                os.remove(abs_path)
-                print(f" - Supprimé : {os.path.basename(abs_path)}")
+    for field, asset_dir in [('local_preview_path', paths["audio"]), ('local_artwork_path', paths["pochettes"])]:
+        abs_path = safe_resolve_within(asset_dir, target.get(field, ''))
+        if abs_path and os.path.exists(abs_path):
+            os.remove(abs_path)
+            print(f" - Supprimé : {os.path.basename(abs_path)}")
 
     # Retirer l'entrée
     songs = [s for s in songs if int(s.get('ID', -1)) != id_to_delete]
@@ -53,11 +50,13 @@ def main():
 
         new_id = current_id - 1
 
-        for field, asset_dir in [('local_preview_path', paths["audio"]), ('local_artwork_path', paths["pochettes"])]:
-            old_rel = str(song.get(field, '')).replace('../', '')
-            if not old_rel:
+        for field, asset_dir, sub_folder in [
+            ('local_preview_path', paths["audio"], "fichiers_audio"),
+            ('local_artwork_path', paths["pochettes"], "pochettes"),
+        ]:
+            old_abs = safe_resolve_within(asset_dir, song.get(field, ''))
+            if not old_abs:
                 continue
-            old_abs = os.path.join(base, old_rel)
             old_filename = os.path.basename(old_abs)
 
             if '_' in old_filename:
@@ -66,13 +65,13 @@ def main():
                 ext = os.path.splitext(old_filename)[1]
                 new_filename = f"{new_id}{ext}"
 
-            new_abs = os.path.join(asset_dir, new_filename)
-            if os.path.exists(old_abs):
+            new_abs = safe_resolve_within(asset_dir, new_filename)
+            if new_abs and os.path.exists(old_abs):
                 os.rename(old_abs, new_abs)
 
             # Mettre à jour le chemin dans l'entrée
-            sub_folder = "fichiers_audio" if "audio" in field else "pochettes"
-            song[field] = f"../modes/{mode}/assets/{sub_folder}/{new_filename}"
+            if new_abs:
+                song[field] = f"../modes/{mode}/assets/{sub_folder}/{os.path.basename(new_abs)}"
 
         song['ID'] = new_id
         count_shifted += 1

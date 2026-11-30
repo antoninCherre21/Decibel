@@ -2,7 +2,7 @@ import os
 import sys
 import argparse
 from collections import Counter
-from utils import get_paths, load_json, save_json
+from utils import get_mode_arg, get_paths, load_json, save_json
 
 
 GENRE_MAP = {
@@ -169,11 +169,9 @@ def verify_and_correct(mode: str) -> list:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", type=str, default="music")
-    args = parser.parse_args()
+    mode = get_mode_arg()
 
-    final_errors = verify_and_correct(args.mode)
+    final_errors = verify_and_correct(mode)
     if final_errors:
         print("\n❌ Vérification échouée : des erreurs ont été trouvées (voir erreurs.txt).")
         sys.exit(1)

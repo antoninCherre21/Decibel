@@ -1,12 +1,12 @@
 import requests
 import os
 import time
-from utils import get_mode_arg, get_paths, load_json, save_json, safe_filename
+from utils import get_mode_arg, get_paths, load_json, save_json, safe_filename, is_safe_http_url
 
 
 def download_file(url, filepath):
     """Télécharge un fichier depuis une URL. Retourne True si succès."""
-    if not url or not str(url).startswith("http"):
+    if not is_safe_http_url(url):
         return False
     if os.path.exists(filepath):
         return True

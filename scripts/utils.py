@@ -4,6 +4,7 @@ Usage : from utils import get_paths, load_json, save_json, log_error
 """
 import os
 import json
+from urllib.parse import urlparse
 
 
 def get_paths(mode: str) -> dict:
@@ -32,8 +33,11 @@ def get_paths(mode: str) -> dict:
         "planches": os.path.join(mode_dir, "exports", "planches"),  # Dossier parent
         "planches_extraits": os.path.join(mode_dir, "exports", "planches", "extraits"),
         "planches_chances": os.path.join(mode_dir, "exports", "planches", "chances"),
+        "planches_jetons": os.path.join(mode_dir, "exports", "planches", "jetons"),
         "planches_suivi": os.path.join(mode_dir, "exports", "planches_suivi.json"),
+        "regles": os.path.join(base, "docs", "regles"),  # PDF(s) des règles du jeu
         "img": os.path.join(mode_dir, "img"),  # Ressources statiques du mode (templates, logos)
+        "jetons_img": os.path.join(mode_dir, "img", "Jetons"),
         "cartes_chances": os.path.join(mode_dir, "exports", "cartes_chances"),
         "db_chances": os.path.join(mode_dir, "db_cartes_chances.json"),
 
@@ -77,6 +81,34 @@ def safe_filename(name: str) -> str:
     Nettoie un nom pour l'utiliser comme nom de fichier.
     """
     return "".join([c for c in str(name) if c.isalnum() or c in [' ', '-', '_']]).strip().replace(' ', '_')
+
+
+def safe_resolve_within(base_dir: str, filename_or_path: str) -> str:
+    """
+    Résout le basename d'un fichier dans base_dir et vérifie qu'il ne s'échappe pas de base_dir.
+    Retourne le chemin absolu sûr ou une chaîne vide si invalide.
+    """
+    if not filename_or_path:
+        return ""
+    basename = os.path.basename(str(filename_or_path).strip())
+    if not basename or basename in ('.', '..'):
+        return ""
+    base_real = os.path.realpath(base_dir)
+    candidate = os.path.realpath(os.path.join(base_real, basename))
+    if os.path.commonpath([base_real, candidate]) != base_real:
+        return ""
+    return candidate
+
+
+def is_safe_http_url(url: str) -> bool:
+    """Vérifie qu'une URL utilise bien le schéma http ou https avec un hôte valide."""
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url.strip())
+        return parsed.scheme in ("https", "http") and bool(parsed.netloc)
+    except ValueError:
+        return False
 
 
 def get_available_modes() -> list:

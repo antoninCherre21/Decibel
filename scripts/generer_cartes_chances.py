@@ -1,8 +1,7 @@
 from PIL import Image, ImageDraw, ImageFont
 import os
-import argparse
 import textwrap
-from utils import get_paths, load_json
+from utils import get_mode_arg, get_paths, load_json, safe_resolve_within
 
 def get_fonts(base_path):
     font_path_title = os.path.join(base_path, "fonts", "COOPBL.TTF")
@@ -60,8 +59,8 @@ def generate_versos(paths, copies_per_card=2):
         
         # Logo (au centre)
         if logo_file:
-            logo_path = os.path.join(logos_dir, logo_file)
-            if os.path.exists(logo_path):
+            logo_path = safe_resolve_within(logos_dir, logo_file)
+            if logo_path and os.path.exists(logo_path):
                 try:
                     logo_img = Image.open(logo_path).convert("RGBA")
                     # Redimensionner le logo (max 400x400)
@@ -200,11 +199,8 @@ def generate_planches(paths, verso_paths):
         planche_counter += 1
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", type=str, default="music", help="Mode de jeu")
-    args = parser.parse_args()
-    
-    paths = get_paths(args.mode)
+    mode = get_mode_arg()
+    paths = get_paths(mode)
     
     COPIES_PER_CARD = 2
     verso_paths = generate_versos(paths, copies_per_card=COPIES_PER_CARD)
