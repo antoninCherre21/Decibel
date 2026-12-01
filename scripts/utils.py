@@ -26,6 +26,7 @@ def get_paths(mode: str) -> dict:
         "prov": os.path.join(base, "scripts", f"{mode}_playlist_prov.json"),
         "assets": os.path.join(mode_dir, "assets"),
         "audio": os.path.join(mode_dir, "assets", "fichiers_audio"),
+        "fallback_audio": os.path.join(mode_dir, "assets", "fallback_audio"),
         "pochettes": os.path.join(mode_dir, "assets", "pochettes"),
         "exports": os.path.join(mode_dir, "exports"),
         "qrcodes": os.path.join(mode_dir, "exports", "qrcodes"),

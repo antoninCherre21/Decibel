@@ -3,9 +3,13 @@
 # =============================================================
 
 # Assets générés automatiquement par les scripts (audio + pochettes)
-# Ces fichiers sont lourds, téléchargeables via les URLs dans db.json
+# Ces fichiers sont lourds, téléchargeables via les URLs dans db.json et archivés sur le serveur privé.
+# Note : modes/*/assets/fallback_audio/ est volontairement SUIVI par Git pour les rares titres disparus d'iTunes.
 modes/*/assets/fichiers_audio/
 modes/*/assets/pochettes/
+
+# Configuration locale de connexion au serveur privé d'archivage (ne jamais commiter)
+.env.server
 
 # Exports générés (QR codes et cartes) — régénérables à la demande
 modes/*/exports/qrcodes/

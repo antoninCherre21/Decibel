@@ -327,7 +327,7 @@
     {
         "Type": "Année",
         "Valeur": "2020",
-        "Nombre": 7
+        "Nombre": 8
     },
     {
         "Type": "Année",
@@ -397,7 +397,7 @@
     {
         "Type": "Décennie",
         "Valeur": "2020s",
-        "Nombre": 48
+        "Nombre": 49
     },
     {
         "Type": "Genre ID",
@@ -407,7 +407,7 @@
     {
         "Type": "Genre ID",
         "Valeur": 4,
-        "Nombre": 55
+        "Nombre": 56
     },
     {
         "Type": "Genre ID",
@@ -432,7 +432,7 @@
     {
         "Type": "Difficulté",
         "Valeur": "Facile",
-        "Nombre": 296
+        "Nombre": 297
     },
     {
         "Type": "Difficulté",

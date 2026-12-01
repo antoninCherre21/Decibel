@@ -1,0 +1,1010 @@
+/* ==========================================================================
+   Décibel — Scanner & Audio Player Stylesheet
+   Matte Vinyl Black (#000000) × Physical Card Flip Ritual
+   ========================================================================== */
+
+html,
+body {
+    min-height: 100dvh;
+    background-color: var(--canvas-dark);
+    color: var(--text-on-dark);
+    overflow-x: clip;
+}
+
+.scanner-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ==========================================================================
+   Topbar (3-column balanced header)
+   ========================================================================== */
+
+.scanner-topbar-inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.topbar-back {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 10px 0 4px;
+    border-radius: var(--radius-pill);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    color: var(--accent-blue-dark);
+    text-decoration: none;
+    transition:
+        background-color var(--duration-fast) var(--ease-apple),
+        color var(--duration-fast) var(--ease-apple);
+}
+
+.topbar-back:hover {
+    background-color: rgba(41, 151, 255, 0.12);
+    color: var(--accent-blue-dark-hover);
+}
+
+.topbar-center {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.topbar-center .topbar-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+}
+
+.topbar-center .topbar-wordmark {
+    font-size: 0.98rem;
+}
+
+.mode-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--text-on-dark-muted);
+    background-color: var(--surface-dark-elevated);
+    border: 1px solid var(--border-dark);
+    white-space: nowrap;
+}
+
+.topbar-spacer {
+    justify-self: end;
+    width: 1px;
+    height: 1px;
+}
+
+/* ==========================================================================
+   GitHub Release Banner Slot
+   ========================================================================== */
+
+.release-banner-slot {
+    width: 100%;
+    max-width: 680px;
+    margin: var(--space-4) auto 0;
+    padding-inline: var(--space-4);
+}
+
+/* ==========================================================================
+   Non-blocking Toast Notification
+   ========================================================================== */
+
+.scanner-toast {
+    position: fixed;
+    left: 50%;
+    bottom: max(var(--space-6), env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 200;
+    max-width: min(440px, calc(100vw - 32px));
+    padding: 12px 18px;
+    border-radius: var(--radius-pill);
+    background-color: rgba(29, 29, 31, 0.94);
+    backdrop-filter: saturate(180%) blur(18px);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    border: 1px solid var(--border-dark-strong);
+    color: var(--text-on-dark);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: center;
+    box-shadow: var(--shadow-card-dark);
+    animation: toast-in var(--duration-base) var(--ease-apple) both;
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+/* ==========================================================================
+   Main Stage
+   ========================================================================== */
+
+.scanner-main {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: var(--space-6) var(--space-4) max(var(--space-10), env(safe-area-inset-bottom));
+}
+
+/* ==========================================================================
+   Screen 1: Loading
+   ========================================================================== */
+
+.loading-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    text-align: center;
+    padding: var(--space-8) var(--space-4);
+    max-width: 380px;
+}
+
+.loading-spinner {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-top-color: var(--text-on-dark);
+    animation: spinner-rotate 0.85s linear infinite;
+}
+
+@keyframes spinner-rotate {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.loading-label {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--text-on-dark-muted);
+    letter-spacing: -0.01em;
+}
+
+.loading-error-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md);
+    background-color: var(--surface-dark);
+    border: 1px solid rgba(255, 59, 48, 0.32);
+}
+
+.loading-error-text {
+    margin: 0;
+    font-size: 0.875rem;
+    color: #ff6961;
+    line-height: 1.45;
+}
+
+/* ==========================================================================
+   Screen 2: QR Scanner
+   ========================================================================== */
+
+.scanner-screen {
+    width: 100%;
+    max-width: 460px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.scanner-intro {
+    text-align: center;
+}
+
+.scanner-heading {
+    margin: 0 0 4px;
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--text-on-dark);
+}
+
+.scanner-caption {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-on-dark-muted);
+}
+
+.scanner-frame {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    aspect-ratio: 1 / 1;
+    border-radius: 20px;
+    background-color: var(--surface-dark);
+    border: 1px solid var(--border-dark);
+    box-shadow: var(--shadow-card-dark);
+    overflow: hidden;
+}
+
+.scanner-footnote {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--text-on-dark-subtle);
+    text-align: center;
+}
+
+/* Bespoke Apple-grade live viewfinder (#reader via Html5Qrcode) */
+.scanner-reader,
+#reader {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #000000;
+    overflow: hidden;
+}
+
+#reader video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block;
+}
+
+#reader #qr-shaded-region {
+    display: none !important;
+}
+
+/* Minimal iOS Code Scanner corner reticle */
+.scanner-reticle {
+    position: absolute;
+    inset: 16%;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.reticle-corner {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    border-color: rgba(255, 255, 255, 0.92);
+    border-style: solid;
+    border-width: 0;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55));
+}
+
+.reticle-corner--tl {
+    top: 0;
+    left: 0;
+    border-top-width: 3.5px;
+    border-left-width: 3.5px;
+    border-top-left-radius: 12px;
+}
+
+.reticle-corner--tr {
+    top: 0;
+    right: 0;
+    border-top-width: 3.5px;
+    border-right-width: 3.5px;
+    border-top-right-radius: 12px;
+}
+
+.reticle-corner--bl {
+    bottom: 0;
+    left: 0;
+    border-bottom-width: 3.5px;
+    border-left-width: 3.5px;
+    border-bottom-left-radius: 12px;
+}
+
+.reticle-corner--br {
+    bottom: 0;
+    right: 0;
+    border-bottom-width: 3.5px;
+    border-right-width: 3.5px;
+    border-bottom-right-radius: 12px;
+}
+
+/* Custom Camera Permission / Idle Overlay */
+.camera-prompt {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    text-align: center;
+    background-color: var(--surface-dark);
+}
+
+.camera-prompt-icon {
+    color: var(--text-on-dark-muted);
+    flex-shrink: 0;
+}
+
+.camera-prompt-text {
+    margin: 0;
+    max-width: 280px;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    color: var(--text-on-dark-muted);
+}
+
+.camera-error {
+    margin: 0;
+    max-width: 300px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background-color: rgba(255, 59, 48, 0.12);
+    border: 1px solid rgba(255, 59, 48, 0.32);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: #ff6961;
+}
+
+/* Connecting State Overlay */
+.camera-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    background-color: var(--surface-dark);
+}
+
+.camera-loading-label {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-on-dark-muted);
+    letter-spacing: -0.01em;
+}
+
+/* Optional Camera Switch Pill (multi-camera devices only) */
+.btn-switch-camera {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 13px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background-color: rgba(22, 22, 23, 0.78);
+    backdrop-filter: saturate(180%) blur(14px);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    color: var(--text-on-dark);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition:
+        background-color var(--duration-fast) var(--ease-apple),
+        transform var(--duration-fast) var(--ease-apple);
+}
+
+.btn-switch-camera:hover {
+    background-color: rgba(38, 38, 41, 0.88);
+}
+
+.btn-switch-camera:active {
+    transform: scale(0.96);
+}
+
+/* ==========================================================================
+   Screen 3: Audio Player — Physical Card Flip Ritual
+   ========================================================================== */
+
+.player-screen {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+/* Square 1:1 Physical Card Stage */
+.card-flip-scene {
+    width: 100%;
+    max-width: 340px;
+    perspective: 1200px;
+}
+
+.decibel-card {
+    --card-genre-color: #2d3436;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: var(--radius-xl);
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 540ms var(--ease-apple);
+    box-shadow: var(--shadow-card-dark);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.decibel-card.is-revealed {
+    transform: rotateY(180deg);
+}
+
+.card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border: 1px solid var(--border-dark);
+    background-color: var(--surface-dark);
+}
+
+/* --- Mystère Face (Recto Platine Vinyle) --- */
+.card-face--mystery {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #070708;
+    border: 1px solid var(--border-dark);
+}
+
+.vinyl-platter {
+    position: relative;
+    width: 86%;
+    height: 86%;
+    border-radius: 50%;
+    overflow: hidden;
+    background-color: #09090a;
+    box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.82),
+        0 0 0 1px rgba(255, 255, 255, 0.1),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.vinyl-disc {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 152%;
+    height: 152%;
+    max-width: none;
+    object-fit: cover;
+    transform: translate(-50%, -50%) rotate(0deg);
+    animation: vinyl-spin 6.5s linear infinite;
+    animation-play-state: paused;
+    will-change: transform;
+    pointer-events: none;
+}
+
+.decibel-card.is-playing .vinyl-disc {
+    animation-play-state: running;
+}
+
+@keyframes vinyl-spin {
+    from {
+        transform: translate(-50%, -50%) rotate(0deg);
+    }
+    to {
+        transform: translate(-50%, -50%) rotate(360deg);
+    }
+}
+
+/* Stationary overhead studio light reflection across the spinning grooves */
+.vinyl-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 1;
+    background:
+        conic-gradient(
+            from 35deg,
+            rgba(255, 255, 255, 0) 0deg,
+            rgba(255, 255, 255, 0.11) 28deg,
+            rgba(255, 255, 255, 0) 58deg,
+            rgba(255, 255, 255, 0) 180deg,
+            rgba(255, 255, 255, 0.08) 208deg,
+            rgba(255, 255, 255, 0) 238deg,
+            rgba(255, 255, 255, 0) 360deg
+        ),
+        radial-gradient(
+            circle,
+            rgba(0, 0, 0, 0) 64%,
+            rgba(0, 0, 0, 0.38) 100%
+        );
+}
+
+/* Center Paper Label & Metallic Spindle with Authentic Genre Signal Color */
+.vinyl-spindle {
+    position: relative;
+    z-index: 2;
+    width: 82px;
+    height: 82px;
+    padding: 10px;
+    border-radius: 50%;
+    background-color: #111113;
+    border: 3px solid var(--card-genre-color);
+    box-shadow:
+        0 0 0 4px rgba(0, 0, 0, 0.72),
+        0 8px 24px rgba(0, 0, 0, 0.65),
+        inset 0 1px 2px rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    pointer-events: none;
+}
+
+.spindle-brand {
+    font-size: 0.48rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    line-height: 1;
+    color: rgba(245, 245, 247, 0.72);
+    text-transform: uppercase;
+}
+
+.spindle-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f5f5f7, #8e8e93 62%, #3a3a3c 100%);
+    box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75);
+}
+
+.spindle-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 12px;
+}
+
+.spindle-bars span {
+    display: block;
+    width: 2.5px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--text-on-dark);
+    opacity: 0.85;
+    transition: height var(--duration-fast) var(--ease-apple);
+}
+
+.spindle-bars span:nth-child(2) {
+    height: 9px;
+}
+
+.spindle-bars span:nth-child(3) {
+    height: 6px;
+}
+
+.decibel-card.is-playing .spindle-bars span {
+    animation: eq-pulse 0.9s var(--ease-apple) infinite alternate;
+}
+
+.decibel-card.is-playing .spindle-bars span:nth-child(2) {
+    animation-delay: 0.18s;
+}
+
+.decibel-card.is-playing .spindle-bars span:nth-child(3) {
+    animation-delay: 0.36s;
+}
+
+@keyframes eq-pulse {
+    from {
+        height: 4px;
+    }
+    to {
+        height: 12px;
+    }
+}
+
+/* Precision Minimalist Tonearm (top-right pivot, swings onto groove when playing) */
+.vinyl-tonearm {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 31%;
+    height: auto;
+    z-index: 3;
+    pointer-events: none;
+    transform-origin: 74.55% 12.38%;
+    transform: rotate(0deg);
+    transition: transform 650ms var(--ease-apple);
+    filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65));
+}
+
+.decibel-card.is-playing .vinyl-tonearm {
+    transform: rotate(22deg);
+}
+
+/* Subtle Hard-difficulty Pill in Card Top-Left Corner */
+.card-difficulty-pill {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 4;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background-color: rgba(255, 59, 48, 0.18);
+    border: 1px solid rgba(255, 59, 48, 0.55);
+    color: #ff6961;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+/* --- Réponse Face (Verso Album Cover + Frosted Timeline Band) --- */
+.card-face--answer {
+    transform: rotateY(180deg);
+    background-color: #0d0d0e;
+}
+
+.answer-cover {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Signature Decibel Frosted Horizontal Timeline Band (faithful to 4_generer_cartes_musique.py) */
+.timeline-band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 14px 12px 12px;
+    background-color: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-top: 3px solid #ffffff;
+    border-bottom: 3px solid #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+}
+
+.timeline-year {
+    font-family: var(--font-year);
+    font-size: clamp(2.8rem, 11vw, 3.75rem);
+    line-height: 0.96;
+    letter-spacing: 0.01em;
+    color: #000000;
+    text-shadow:
+        -2px -2px 0 #ffffff,
+         2px -2px 0 #ffffff,
+        -2px  2px 0 #ffffff,
+         2px  2px 0 #ffffff,
+         0   -2px 0 #ffffff,
+         0    2px 0 #ffffff,
+        -2px  0   0 #ffffff,
+         2px  0   0 #ffffff,
+         0    4px 14px rgba(0, 0, 0, 0.32);
+}
+
+.timeline-date-detail {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #000000;
+    text-shadow:
+        -1.25px -1.25px 0 #ffffff,
+         1.25px -1.25px 0 #ffffff,
+        -1.25px  1.25px 0 #ffffff,
+         1.25px  1.25px 0 #ffffff,
+         0       0      8px rgba(255, 255, 255, 0.85);
+}
+
+/* --- Below-card Status / Track Metadata --- */
+.player-meta-slot {
+    width: 100%;
+    min-height: 76px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.mystery-hint {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--text-on-dark-muted);
+    letter-spacing: -0.01em;
+}
+
+.answer-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+}
+
+.player-title {
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+    color: var(--text-on-dark);
+}
+
+.player-artist {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--text-on-dark-muted);
+    line-height: 1.35;
+}
+
+.player-genre-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 6px;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background-color: var(--surface-dark);
+    border: 1px solid var(--border-dark);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-on-dark-muted);
+}
+
+/* ==========================================================================
+   Custom Apple-style Audio Control Deck
+   ========================================================================== */
+
+.audio-deck {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: var(--radius-lg);
+    background-color: var(--surface-dark);
+    border: 1px solid var(--border-dark);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.audio-play-btn {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background-color: #ffffff;
+    color: #000000;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+        transform var(--duration-fast) var(--ease-apple),
+        opacity var(--duration-fast) var(--ease-apple);
+}
+
+.audio-play-btn:hover {
+    opacity: 0.92;
+}
+
+.audio-play-btn:active {
+    transform: scale(0.95);
+}
+
+.audio-play-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.audio-progress-group {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.audio-seek {
+    --seek-progress: 0%;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    margin: 0;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(
+        to right,
+        #ffffff 0%,
+        #ffffff var(--seek-progress),
+        rgba(255, 255, 255, 0.18) var(--seek-progress),
+        rgba(255, 255, 255, 0.18) 100%
+    );
+    cursor: pointer;
+}
+
+.audio-seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    transition: transform var(--duration-fast) var(--ease-apple);
+}
+
+.audio-seek:hover::-webkit-slider-thumb {
+    transform: scale(1.12);
+}
+
+.audio-seek::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 50%;
+    background-color: #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.audio-seek:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.audio-times {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-on-dark-subtle);
+    line-height: 1;
+}
+
+.audio-replay-btn {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-dark);
+    background-color: var(--surface-dark-elevated);
+    color: var(--text-on-dark-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+        background-color var(--duration-fast) var(--ease-apple),
+        color var(--duration-fast) var(--ease-apple),
+        transform var(--duration-fast) var(--ease-apple);
+}
+
+.audio-replay-btn:hover {
+    background-color: var(--surface-dark-hover);
+    color: var(--text-on-dark);
+}
+
+.audio-replay-btn:active {
+    transform: scale(0.95);
+}
+
+.audio-replay-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.audio-error {
+    margin: -8px 0 0;
+    font-size: 0.85rem;
+    color: #ff6961;
+    text-align: center;
+}
+
+.audio-report-link {
+    margin: -10px 0 0;
+    font-size: 0.8125rem;
+    color: var(--accent-blue-dark);
+    text-align: center;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.audio-report-link:hover {
+    color: #ffffff;
+}
+
+/* ==========================================================================
+   Player Action Row
+   ========================================================================== */
+
+.player-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.player-actions .btn-pill-primary,
+.player-actions .btn-pill-secondary {
+    width: 100%;
+}
+
+/* ==========================================================================
+   Reduced Motion Overrides
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    .vinyl-disc,
+    .loading-spinner,
+    .decibel-card.is-playing .spindle-bars span {
+        animation: none !important;
+    }
+
+    .decibel-card,
+    .vinyl-tonearm {
+        transition: none !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .scanner-main {
+        padding-top: var(--space-5);
+    }
+
+    .card-flip-scene {
+        max-width: 300px;
+    }
+
+    .mode-badge {
+        display: none;
+    }
+}

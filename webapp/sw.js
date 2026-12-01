@@ -1,18 +1,31 @@
-const CACHE_NAME = 'decibel-pwa-cache-v3';
-const STATIC_ASSETS = [
-  '/Decibel/',
-  '/Decibel/index.html',
-  '/Decibel/webapp/scanner.html',
-  '/Decibel/webapp/scanner.js',
-  '/Decibel/webapp/vendor/html5-qrcode.min.js',
-  '/Decibel/webapp/manifest.json',
-  '/Decibel/webapp/img/LOGO.png'
+const CACHE_NAME = 'decibel-pwa-cache-v5';
+const RELATIVE_STATIC_ASSETS = [
+  '../index.html',
+  'scanner.html',
+  'styles/design-system.css',
+  'styles/landing.css',
+  'styles/scanner.css',
+  'releases.js',
+  'landing.js',
+  'scanner.js',
+  'vendor/html5-qrcode.min.js',
+  'manifest.json',
+  'img/LOGO.png'
 ];
+
+function resolveStaticAssets() {
+  const scope = (self.registration && self.registration.scope) || self.location.href;
+  return RELATIVE_STATIC_ASSETS.map(path => new URL(path, scope).href);
+}
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_ASSETS))
+      .then(cache =>
+        Promise.allSettled(
+          resolveStaticAssets().map(assetUrl => cache.add(assetUrl))
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -34,7 +47,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Ne pas intercepter les médias distants (iTunes / serveur média)
+  // Ne pas intercepter les requêtes cross-origin (GitHub API, iTunes CDN, serveur média)
   if (url.origin !== self.location.origin) return;
 
   // Stratégie Network-First pour la base JSON et les pages HTML afin d'avoir toujours les mises à jour
@@ -53,7 +66,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Stratégie Cache-First pour les assets statiques locaux (JS, icônes)
+  // Stratégie Cache-First pour les assets statiques locaux (JS, CSS, icônes)
   event.respondWith(
     caches.match(request).then(cached => cached || fetch(request))
   );

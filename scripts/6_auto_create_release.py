@@ -22,29 +22,43 @@ Exemples d'usage :
 
 import os
 import sys
+import shutil
 import zipfile
 import subprocess
 import argparse
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from config import GITHUB_REPO, WEBAPP_URL
 from utils import get_paths, load_json, save_json, get_available_modes
-
-GITHUB_REPO = "antoninCherre21/Decibel"
-WEBAPP_URL = "https://antonincherre21.github.io/Decibel/"
 
 
 # ─────────────────────────── Helpers ────────────────────────────
 
+def get_gh_bin() -> str:
+    """Retourne le chemin de l'exécutable gh (PATH ou emplacements usuels)."""
+    found = shutil.which("gh")
+    if found:
+        return found
+    for candidate in (
+        os.path.expanduser("~/.local/bin/gh"),
+        "/usr/local/bin/gh",
+        "/usr/bin/gh",
+    ):
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return ""
+
+
 def check_gh():
     """Vérifie que gh CLI est installé et authentifié."""
-    try:
-        r = subprocess.run(["gh", "auth", "status"], capture_output=True)
-        if r.returncode != 0:
-            print("❌  gh CLI non authentifié. Lancez : gh auth login")
-            sys.exit(1)
-    except FileNotFoundError:
+    gh_bin = get_gh_bin()
+    if not gh_bin:
         print("❌  gh CLI introuvable. Installez-le (https://cli.github.com/) ou utilisez --local-only.")
+        sys.exit(1)
+    r = subprocess.run([gh_bin, "auth", "status"], capture_output=True, text=True)
+    if r.returncode != 0:
+        print("❌  gh CLI non authentifié. Lancez : gh auth login")
         sys.exit(1)
 
 
@@ -82,8 +96,9 @@ def make_structured_zip(entries: list, zip_path: str, dry_run: bool = False) -> 
 
 
 def release_exists(tag: str) -> bool:
+    gh_bin = get_gh_bin() or "gh"
     r = subprocess.run(
-        ["gh", "release", "view", tag, "--repo", GITHUB_REPO],
+        [gh_bin, "release", "view", tag, "--repo", GITHUB_REPO],
         capture_output=True
     )
     return r.returncode == 0
@@ -100,25 +115,29 @@ def publish_release(tag, title, notes, assets, update=False, latest=False, dry_r
         print(f"   [DRY-RUN] {action} release → {tag} ({len(assets)} asset(s))")
         return True
 
+    gh_bin = get_gh_bin() or "gh"
     if update and release_exists(tag):
-        r_edit = subprocess.run([
-            "gh", "release", "edit", tag,
+        edit_cmd = [
+            gh_bin, "release", "edit", tag,
             "--repo", GITHUB_REPO,
             "--title", title,
             "--notes", notes,
-        ], capture_output=True, text=True)
+        ]
+        if latest:
+            edit_cmd.append("--latest")
+        r_edit = subprocess.run(edit_cmd, capture_output=True, text=True)
         if r_edit.returncode != 0:
             print(f"   ⚠️  Erreur édition release {tag} : {r_edit.stderr.strip()}")
             return False
 
         r = subprocess.run(
-            ["gh", "release", "upload", tag, "--repo", GITHUB_REPO, "--clobber"] + assets,
+            [gh_bin, "release", "upload", tag, "--repo", GITHUB_REPO, "--clobber"] + assets,
             capture_output=True, text=True
         )
     else:
         flags = ["--latest"] if latest else ["--latest=false"]
         r = subprocess.run(
-            ["gh", "release", "create", tag,
+            [gh_bin, "release", "create", tag,
              "--repo", GITHUB_REPO,
              "--title", title,
              "--notes", notes] + flags + assets,
@@ -271,12 +290,15 @@ def collect_mode_assets(mode: str) -> dict:
 
     available_extraits = []
     new_extraits = []
+    missing_extraits = []
     for p in tracking["planches"]:
         pdf_path = os.path.join(paths["planches_extraits"], p["fichier"])
         if os.path.exists(pdf_path):
             available_extraits.append((p, pdf_path))
             if p["planche"] not in published_ids:
                 new_extraits.append((p, pdf_path))
+        else:
+            missing_extraits.append(p["fichier"])
 
     chances_pdfs = list_files_with_ext(paths["planches_chances"], (".pdf",))
 
@@ -291,6 +313,7 @@ def collect_mode_assets(mode: str) -> dict:
         "tracking": tracking,
         "available_extraits": available_extraits,
         "new_extraits": new_extraits,
+        "missing_extraits": missing_extraits,
         "chances_pdfs": chances_pdfs,
         "jetons_files": jetons_files,
         "jetons_is_pdf": jetons_is_pdf,
@@ -300,10 +323,10 @@ def collect_mode_assets(mode: str) -> dict:
 
 # ─────────────────────────── Core ───────────────────────────────
 
-def publish_regles(regles_pdfs, out_dir, date_str, dry_run=False, local_only=False):
+def publish_regles(regles_pdfs, out_dir, date_str, dry_run=False, local_only=False) -> bool:
     if not regles_pdfs:
         print("\n  ℹ️  Aucun PDF de règles trouvé dans docs/regles/ → release 'regles-du-jeu' ignorée.")
-        return
+        return True
     zip_path = os.path.join(out_dir, "decibel_regles_du_jeu.zip")
     entries = [(p, os.path.basename(p)) for p in regles_pdfs]
     make_structured_zip(entries, zip_path, dry_run=dry_run)
@@ -319,15 +342,18 @@ def publish_regles(regles_pdfs, out_dir, date_str, dry_run=False, local_only=Fal
     )
     if ok:
         print("  ✅ Règles publiées → regles-du-jeu")
+    return ok
 
 
-def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, complete_only=False):
+def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, complete_only=False, allow_partial=False) -> bool:
     """Traite un mode selon les composants demandés."""
+    all_ok = True
     data = collect_mode_assets(mode)
     paths = data["paths"]
     tracking = data["tracking"]
     available = data["available_extraits"]
     new_planches = data["new_extraits"]
+    missing_extraits = data["missing_extraits"]
     chances_pdfs = data["chances_pdfs"]
     jetons_files = data["jetons_files"]
     jetons_is_pdf = data["jetons_is_pdf"]
@@ -339,15 +365,31 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
 
     print(f"\n{'─' * 55}")
     print(f"  Mode : {mode.upper()}")
-    print(f"  Extraits disponibles   : {len(available)} planches ({total_cards} cartes)")
+    print(f"  Extraits disponibles   : {len(available)}/{len(tracking['planches'])} planches ({total_cards} cartes)")
+    if missing_extraits:
+        print(f"  ⚠️  Planches manquantes : {len(missing_extraits)} (ex: {', '.join(missing_extraits[:3])})")
     print(f"  Nouveaux non publiés   : {len(new_planches)} planches ({new_cards} cartes)")
     print(f"  Cartes Chance (PDF)    : {len(chances_pdfs)}")
     print(f"  Jetons ({'PDF' if jetons_is_pdf else 'PNG'})          : {len(jetons_files)}")
     print(f"  Règles du jeu (PDF)    : {len(regles_pdfs)}")
 
+    # Garde-fou anti-écrasement : interdire la publication d'un pack complet tronqué
+    if missing_extraits and only in ("all", "extraits", "complet") and not allow_partial:
+        print(
+            f"\n❌ Arrêt de sécurité : {len(missing_extraits)} planche(s) déclarée(s) dans planches_suivi.json "
+            f"sont absentes en local."
+        )
+        print(
+            f"   -> Lancez 'python scripts/5_generer_planche_impression.py --mode {mode}' "
+            f"(ou 'python run_all.py --mode {mode}') pour les régénérer avant de publier."
+        )
+        print("   -> Pour ignorer ce garde-fou (non recommandé), ajoutez --allow-partial.")
+        sys.exit(1)
+
     # 1. Règles du jeu
     if only in ("all", "regles"):
-        publish_regles(regles_pdfs, out_dir, date_str, dry_run=dry_run, local_only=local_only)
+        if not publish_regles(regles_pdfs, out_dir, date_str, dry_run=dry_run, local_only=local_only):
+            all_ok = False
 
     # 2. Jetons
     if only in ("all", "jetons"):
@@ -367,6 +409,8 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
             )
             if ok:
                 print(f"  ✅ Jetons mis à jour → {tag_j}")
+            else:
+                all_ok = False
         else:
             print("\n  ℹ️  Aucun fichier de jetons trouvé → release jetons ignorée.")
 
@@ -388,6 +432,8 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
             )
             if ok:
                 print(f"  ✅ Cartes Chance mises à jour → {tag_ch}")
+            else:
+                all_ok = False
         else:
             print("\n  ℹ️  Aucune planche de cartes Chance trouvée → release ignorée.")
 
@@ -410,7 +456,9 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
                 dry_run=dry_run,
                 local_only=local_only,
             )
-            if ok and not dry_run and not local_only:
+            if not ok:
+                all_ok = False
+            elif not dry_run and not local_only:
                 tracking["release_packs"].append({
                     "pack": pack_num,
                     "tag": tag,
@@ -439,6 +487,8 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
             )
             if ok:
                 print(f"  ✅ Extraits complets mis à jour → {tag_ex}")
+            else:
+                all_ok = False
 
     # 5. Pack Complet Tout-en-Un du mode
     if only in ("all", "complet"):
@@ -475,9 +525,13 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
             )
             if ok:
                 print(f"  ✅ Pack complet mis à jour → {tag_c}")
+            else:
+                all_ok = False
+
+    return all_ok
 
 
-def process_all_modes(out_dir, dry_run=False, local_only=False):
+def process_all_modes(out_dir, dry_run=False, local_only=False) -> bool:
     """Met à jour le pack global tous modes avec une arborescence propre par mode."""
     modes = get_available_modes()
     entries = []
@@ -500,7 +554,7 @@ def process_all_modes(out_dir, dry_run=False, local_only=False):
 
     if not entries:
         print("❌ Aucune planche trouvée dans les modes disponibles.")
-        return
+        return False
 
     zip_all = os.path.join(out_dir, "pack_complet_all_modes.zip")
     make_structured_zip(entries, zip_all, dry_run=dry_run)
@@ -521,6 +575,7 @@ def process_all_modes(out_dir, dry_run=False, local_only=False):
     )
     if ok:
         print(f"  ✅ Pack global mis à jour → {tag}")
+    return ok
 
 
 # ─────────────────────────── Main ───────────────────────────────
@@ -549,11 +604,17 @@ def main():
                         help="Génère les ZIP localement sans appeler GitHub (idéal pour transfert vers un serveur personnel).")
     parser.add_argument("--dry-run", action="store_true",
                         help="Simule sans créer/modifier de Release GitHub.")
+    parser.add_argument("--allow-partial", action="store_true",
+                        help="Autorise la publication même si des planches de planches_suivi.json manquent localement.")
     args = parser.parse_args()
 
     if not args.mode and not args.all_modes:
-        parser.print_help()
-        sys.exit(1)
+        if available_modes:
+            args.mode = available_modes[0]
+            print(f"ℹ️  Aucun --mode spécifié, utilisation du mode par défaut : {args.mode}")
+        else:
+            parser.print_help()
+            sys.exit(1)
 
     os.makedirs(args.output_dir, exist_ok=True)
 
@@ -561,16 +622,21 @@ def main():
         check_gh()
 
     if args.all_modes:
-        process_all_modes(args.output_dir, dry_run=args.dry_run, local_only=args.local_only)
+        ok = process_all_modes(args.output_dir, dry_run=args.dry_run, local_only=args.local_only)
     else:
-        process_mode(
+        ok = process_mode(
             args.mode,
             args.output_dir,
             only=args.only,
             dry_run=args.dry_run,
             local_only=args.local_only,
             complete_only=args.complete_only,
+            allow_partial=args.allow_partial,
         )
+
+    if not ok:
+        print("\n❌ Certaines releases n'ont pas pu être publiées.")
+        sys.exit(1)
 
     print("\n🎉 Terminé !")
 

@@ -2,74 +2,245 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self';">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Décibel - Sélection du Mode</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-color: #0f172a;
-            --primary: #3b82f6;
-            --secondary: #8b5cf6;
-            --text-main: #f8fafc;
-        }
-
-        body, html {
-            margin: 0; padding: 0; height: 100%;
-            font-family: 'Outfit', sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            display: flex; flex-direction: column;
-            align-items: center; justify-content: center;
-        }
-
-        h1 {
-            font-size: 3rem; margin-bottom: 10px;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        p { font-size: 1.2rem; color: #94a3b8; margin-bottom: 40px; text-align: center; }
-
-        .mode-container {
-            display: grid; gap: 20px; width: 90%; max-width: 400px;
-        }
-
-        .mode-btn {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 16px; padding: 20px;
-            text-align: center; text-decoration: none; color: white;
-            font-size: 1.5rem; font-weight: 700;
-            transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
-        }
-
-        .mode-btn:hover {
-            background: rgba(255, 255, 255, 0.1);
-            transform: translateY(-5px);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
-            border-color: var(--primary);
-        }
-
-        .disabled {
-            opacity: 0.5; cursor: not-allowed;
-            pointer-events: none;
-        }
-    </style>
+    <meta name="description" content="Décibel — Le jeu de société musical sur table, prolongé par une web app instantanée. Scannez vos cartes, écoutez l'extrait et replacez-le dans le temps.">
+    <meta name="theme-color" content="#000000">
+    <title>Décibel — Jeu de société musical</title>
+    <link rel="manifest" href="webapp/manifest.json">
+    <link rel="apple-touch-icon" href="webapp/img/LOGO.png">
+    <link rel="icon" type="image/png" href="webapp/img/LOGO.png">
+    <link rel="stylesheet" href="webapp/styles/design-system.css">
+    <link rel="stylesheet" href="webapp/styles/landing.css">
+    <script src="webapp/releases.js" defer></script>
+    <script src="webapp/landing.js" defer></script>
 </head>
 <body>
-    <h1>Décibel</h1>
-    <p>Choisissez votre mode de jeu</p>
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <a href="#top" class="topbar-brand" aria-label="Décibel — Accueil">
+                <img src="webapp/img/LOGO.png" alt="" class="topbar-logo" width="26" height="26">
+                <span class="topbar-wordmark">DÉCIBEL</span>
+            </a>
 
-    <div class="mode-container">
-        <!-- Lien vers le scanner avec le paramètre mode=music -->
-        <a href="webapp/scanner.html?mode=music" class="mode-btn">🎵 Mode Musique</a>
-        
-        <!-- Futurs modes désactivés pour l'instant -->
-        <a href="#" class="mode-btn disabled">🎬 Mode Films (Bientôt)</a>
-        <a href="#" class="mode-btn disabled">📺 Mode Séries (Bientôt)</a>
-    </div>
+            <nav class="topbar-nav" aria-label="Navigation principale">
+                <a href="#modes" class="topbar-link">Modes</a>
+                <a href="#cartes" class="topbar-link">Les cartes</a>
+                <a href="https://github.com/antoninCherre21/Decibel" class="topbar-link" target="_blank" rel="noopener noreferrer">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="top">
+        <!-- Hero Tile: Pure Vinyl Black (#000000) -->
+        <section class="hero surface-dark" aria-labelledby="hero-heading">
+            <div class="container">
+                <div class="hero-content">
+                    <h1 id="hero-heading" class="hero-title">Scannez. Écoutez.<br>Replacez dans le temps.</h1>
+                    <p class="hero-subtitle">Le jeu de société musical sur table, prolongé par une web app instantanée.</p>
+
+                    <div class="hero-actions">
+                        <a href="webapp/scanner.html?mode=music" class="btn-pill-primary">
+                            Lancer le mode Musique
+                        </a>
+                        <a href="#modes" class="btn-pill-ghost">
+                            Découvrir les modes
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="card-stage">
+                    <div class="card-stage-composition">
+                        <figure class="physical-card physical-card--extrait">
+                            <img src="modes/music/img/recto_carteExtrait.png" alt="Recto d'une carte Extrait Décibel au motif vinyle noir" width="600" height="600">
+                        </figure>
+                        <figure class="physical-card physical-card--chance">
+                            <img src="modes/music/img/recto_carteChance.png" alt="Recto d'une carte Chance Décibel illustrée d'une ampoule au casque audio" width="402" height="546">
+                        </figure>
+                    </div>
+                    <p class="card-stage-caption">Cartes physiques imprimables · Carte Extrait &amp; Carte Chance</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Modes Section: Apple Parchment (#f5f5f7) -->
+        <section id="modes" class="modes-section" aria-labelledby="modes-heading">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-eyebrow">Modes de jeu</p>
+                    <h2 id="modes-heading" class="section-title">Choisissez votre mode</h2>
+                    <p class="section-lead">Posez vos cartes physiques sur la table, ouvrez le scanner et lancez la manche sans installation.</p>
+                </div>
+
+                <div class="modes-grid">
+                    <!-- Musique (Active) -->
+                    <article class="mode-card mode-card--active">
+                        <div class="mode-card-top">
+                            <span class="mode-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.75"/>
+                                    <circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="1.25" stroke-opacity="0.55"/>
+                                    <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                                </svg>
+                            </span>
+                            <span class="mode-status-badge mode-status-badge--live">Disponible</span>
+                        </div>
+
+                        <h3 class="mode-card-title">Musique</h3>
+                        <p class="mode-card-stats" data-music-stats>500 extraits · 1954–2026</p>
+                        <p class="mode-card-desc">Scannez le QR code au centre du vinyle, écoutez l'extrait en 30 secondes et placez le titre sur votre frise chronologique.</p>
+
+                        <ul class="mode-genre-dots" aria-label="Cinq familles de genres musicaux">
+                            <li title="Pop / Variété"><span class="genre-dot genre-dot--pop" aria-hidden="true"></span></li>
+                            <li title="Rock"><span class="genre-dot genre-dot--rock" aria-hidden="true"></span></li>
+                            <li title="Urbain"><span class="genre-dot genre-dot--urban" aria-hidden="true"></span></li>
+                            <li title="Électronique"><span class="genre-dot genre-dot--electro" aria-hidden="true"></span></li>
+                            <li title="Groove &amp; Monde"><span class="genre-dot genre-dot--groove" aria-hidden="true"></span></li>
+                            <li><span class="mode-genre-label">5 familles</span></li>
+                        </ul>
+
+                        <div class="mode-card-footer">
+                            <a href="webapp/scanner.html?mode=music" class="btn-pill-primary mode-card-cta">
+                                Ouvrir le scanner
+                            </a>
+                            <div class="mode-release-slot" data-release-slot="music"></div>
+                        </div>
+                    </article>
+
+                    <!-- Films (Upcoming) -->
+                    <article class="mode-card mode-card--upcoming" aria-disabled="true">
+                        <div class="mode-card-top">
+                            <span class="mode-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.75"/>
+                                    <path d="M7 5V19M17 5V19M3 9.5H7M3 14.5H7M17 9.5H21M17 14.5H21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                </svg>
+                            </span>
+                            <span class="mode-status-badge">Prochainement</span>
+                        </div>
+
+                        <h3 class="mode-card-title">Films</h3>
+                        <p class="mode-card-stats">Bandes originales &amp; répliques cultes</p>
+                        <p class="mode-card-desc">Reconnaissez les thèmes emblématiques du grand écran et replacez chaque film dans l'histoire du cinéma.</p>
+
+                        <div class="mode-card-footer">
+                            <span class="mode-status-badge">En préparation</span>
+                        </div>
+                    </article>
+
+                    <!-- Séries (Upcoming) -->
+                    <article class="mode-card mode-card--upcoming" aria-disabled="true">
+                        <div class="mode-card-top">
+                            <span class="mode-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <rect x="3" y="6" width="18" height="12" rx="2.5" stroke="currentColor" stroke-width="1.75"/>
+                                    <path d="M8.5 20.5H15.5M12 18V20.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                                    <path d="M9.5 3.5L12 6L14.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </span>
+                            <span class="mode-status-badge">Prochainement</span>
+                        </div>
+
+                        <h3 class="mode-card-title">Séries</h3>
+                        <p class="mode-card-stats">Génériques &amp; saisons incontournables</p>
+                        <p class="mode-card-desc">Des génériques cultes aux phénomènes actuels : retrouvez la première diffusion de chaque série.</p>
+
+                        <div class="mode-card-footer">
+                            <span class="mode-status-badge">En préparation</span>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- L'Esprit des Cartes Section: Dark Matte Tile (#161617) -->
+        <section id="cartes" class="cards-section surface-dark" aria-labelledby="cards-heading">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-eyebrow">L'esprit des cartes</p>
+                    <h2 id="cards-heading" class="section-title">Pensé pour la table, prolongé sur écran.</h2>
+                    <p class="section-lead">Chaque repère visuel des cartes physiques est conçu pour lire la partie d'un seul coup d'œil.</p>
+                </div>
+
+                <div class="craft-grid">
+                    <article class="craft-card">
+                        <div class="craft-header">
+                            <svg class="craft-icon-inline" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <rect x="4" y="4" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.75"/>
+                                <rect x="14" y="4" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.75"/>
+                                <rect x="4" y="14" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.75"/>
+                                <path d="M14 14H17V17H14V14ZM18 18H20V20H18V18ZM14 19H16V20H14V19ZM19 14H20V16H19V14Z" fill="currentColor"/>
+                            </svg>
+                            <h3 class="craft-title">Recto Vinyle</h3>
+                        </div>
+                        <p class="craft-desc">QR code centré dans le sillon, pastille de couleur par famille de genre et repère rouge pour les défis Difficiles.</p>
+                    </article>
+
+                    <article class="craft-card">
+                        <div class="craft-header">
+                            <svg class="craft-icon-inline" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <rect x="4" y="4" width="16" height="16" rx="2.5" stroke="currentColor" stroke-width="1.75"/>
+                                <path d="M4 13.5H20" stroke="currentColor" stroke-width="1.5"/>
+                                <path d="M8.5 16.75H15.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                            </svg>
+                            <h3 class="craft-title">Verso Chronologie</h3>
+                        </div>
+                        <p class="craft-desc">Pochette plein cadre et bandeau dépoli mettant l'année de sortie au premier plan dès qu'on retourne la carte.</p>
+                    </article>
+
+                    <article class="craft-card">
+                        <div class="craft-header">
+                            <svg class="craft-icon-inline" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M9 18H15M10 21H14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                                <path d="M12 3C8.686 3 6 5.686 6 9C6 11.22 7.206 13.157 9 14.197V15.5C9 16.052 9.448 16.5 10 16.5H14C14.552 16.5 15 16.052 15 15.5V14.197C16.794 13.157 18 11.22 18 9C18 5.686 15.314 3 12 3Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <h3 class="craft-title">Cartes Chance</h3>
+                        </div>
+                        <p class="craft-desc">L'ampoule au casque studio qui bouscule la manche, provoque un vol de carte et relance la partie jusqu'au bout.</p>
+                    </article>
+                </div>
+
+                <ul class="genre-legend" aria-label="Légende des couleurs de cartes">
+                    <li class="genre-legend-item">
+                        <span class="genre-dot genre-dot--pop" aria-hidden="true"></span>
+                        <span>Pop / Variété</span>
+                    </li>
+                    <li class="genre-legend-item">
+                        <span class="genre-dot genre-dot--rock" aria-hidden="true"></span>
+                        <span>Rock</span>
+                    </li>
+                    <li class="genre-legend-item">
+                        <span class="genre-dot genre-dot--urban" aria-hidden="true"></span>
+                        <span>Urbain</span>
+                    </li>
+                    <li class="genre-legend-item">
+                        <span class="genre-dot genre-dot--electro" aria-hidden="true"></span>
+                        <span>Électronique</span>
+                    </li>
+                    <li class="genre-legend-item">
+                        <span class="genre-dot genre-dot--groove" aria-hidden="true"></span>
+                        <span>Groove &amp; Monde</span>
+                    </li>
+                    <li class="genre-legend-item">
+                        <span class="genre-dot genre-dot--hard" aria-hidden="true"></span>
+                        <span>Difficile</span>
+                    </li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p class="footer-copy">Décibel — Jeu de société musical imprimable &amp; web app open-source.</p>
+            <div class="footer-links">
+                <a href="https://github.com/antoninCherre21/Decibel" class="footer-link" target="_blank" rel="noopener noreferrer">Dépôt GitHub</a>
+                <a href="https://github.com/antoninCherre21/Decibel/releases" class="footer-link" target="_blank" rel="noopener noreferrer">Packs &amp; Releases</a>
+            </div>
+        </div>
+    </footer>
 </body>
 </html>

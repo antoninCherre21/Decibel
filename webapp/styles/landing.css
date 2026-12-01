@@ -1,0 +1,494 @@
+/* ==========================================================================
+   Décibel — Landing Page Styles (index.html)
+   Alternating dark vinyl & light gallery canvases
+   ========================================================================== */
+
+/* ==========================================================================
+   Hero Section (Pure Vinyl Black #000000)
+   ========================================================================== */
+
+.hero {
+    background-color: var(--canvas-dark);
+    color: var(--text-on-dark);
+    padding: 72px 0 88px;
+    overflow: hidden;
+}
+
+.hero-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    max-width: 720px;
+    margin-inline: auto;
+}
+
+.hero-eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-on-dark-muted);
+    margin: 0 0 var(--space-4);
+}
+
+.hero-title {
+    margin: 0 0 var(--space-5);
+    font-size: clamp(2.25rem, 5.4vw, 3.875rem);
+    font-weight: 700;
+    line-height: 1.07;
+    letter-spacing: -0.025em;
+    color: var(--text-on-dark);
+}
+
+.hero-subtitle {
+    margin: 0 0 var(--space-8);
+    max-width: 540px;
+    font-size: clamp(1.0625rem, 2vw, 1.25rem);
+    font-weight: 400;
+    line-height: 1.48;
+    letter-spacing: -0.01em;
+    color: var(--text-on-dark-muted);
+}
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+}
+
+/* Physical Card Stage */
+.card-stage {
+    margin-top: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.card-stage-composition {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    width: 100%;
+    max-width: 680px;
+}
+
+.physical-card {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    background-color: var(--surface-dark);
+    box-shadow: var(--shadow-card-dark);
+    transition: transform var(--duration-slow) var(--ease-apple);
+}
+
+.physical-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.physical-card--extrait {
+    width: min(300px, 52vw);
+    aspect-ratio: 1 / 1;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    z-index: 2;
+}
+
+.physical-card--chance {
+    width: min(215px, 38vw);
+    aspect-ratio: 803 / 1092;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transform: rotate(4deg) translateY(8px);
+    z-index: 1;
+}
+
+.physical-card--extrait:hover {
+    transform: translateY(-4px);
+}
+
+.physical-card--chance:hover {
+    transform: rotate(2deg) translateY(2px);
+}
+
+.card-stage-caption {
+    margin: var(--space-6) 0 0;
+    font-size: 0.8125rem;
+    letter-spacing: -0.005em;
+    color: var(--text-on-dark-subtle);
+    text-align: center;
+}
+
+/* ==========================================================================
+   Modes de jeu Section (Apple Parchment #f5f5f7)
+   ========================================================================== */
+
+.modes-section {
+    background-color: var(--canvas-light);
+    color: var(--text-on-light);
+    padding: 88px 0;
+}
+
+.section-header {
+    text-align: center;
+    max-width: 600px;
+    margin: 0 auto 48px;
+}
+
+.section-eyebrow {
+    margin: 0 0 var(--space-2);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-on-light-subtle);
+}
+
+.section-title {
+    margin: 0 0 var(--space-3);
+    font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    color: var(--text-on-light);
+}
+
+.section-lead {
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    color: var(--text-on-light-muted);
+}
+
+.modes-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
+
+.mode-card {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--surface-light);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--shadow-card-subtle);
+    transition:
+        transform var(--duration-base) var(--ease-apple),
+        box-shadow var(--duration-base) var(--ease-apple),
+        border-color var(--duration-base) var(--ease-apple);
+}
+
+.mode-card--active:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--border-light-strong);
+}
+
+.mode-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.mode-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--canvas-light);
+    color: var(--text-on-light);
+    border: 1px solid var(--border-light);
+    flex-shrink: 0;
+}
+
+.mode-card--active .mode-icon {
+    background-color: var(--canvas-dark);
+    color: var(--text-on-dark);
+    border-color: transparent;
+}
+
+.mode-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    background-color: var(--canvas-light);
+    color: var(--text-on-light-muted);
+    border: 1px solid var(--border-light);
+}
+
+.mode-status-badge--live {
+    background-color: rgba(0, 102, 204, 0.1);
+    color: #0058b0;
+    border-color: transparent;
+}
+
+.mode-card-title {
+    margin: 0 0 var(--space-2);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.018em;
+    color: var(--text-on-light);
+}
+
+.mode-card-stats {
+    margin: 0 0 var(--space-3);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-on-light-subtle);
+    font-variant-numeric: tabular-nums;
+}
+
+.mode-card-desc {
+    margin: 0 0 var(--space-5);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--text-on-light-muted);
+    flex: 1;
+}
+
+.mode-genre-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+}
+
+.mode-genre-dots li {
+    display: inline-flex;
+    align-items: center;
+}
+
+.mode-genre-label {
+    margin-left: 4px;
+    font-size: 0.78125rem;
+    color: var(--text-on-light-subtle);
+}
+
+.mode-card-footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: auto;
+}
+
+.mode-card-cta {
+    width: 100%;
+}
+
+.mode-card-footer .mode-status-badge {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    font-size: 0.9375rem;
+}
+
+.mode-release-slot {
+    display: none;
+}
+
+.mode-release-slot.is-visible {
+    display: block;
+}
+
+/* ==========================================================================
+   L'Esprit des Cartes Section (Dark Matte Tile #161617)
+   ========================================================================== */
+
+.cards-section {
+    background-color: var(--surface-dark);
+    color: var(--text-on-dark);
+    padding: 88px 0;
+}
+
+.cards-section .section-eyebrow {
+    color: var(--text-on-dark-subtle);
+}
+
+.cards-section .section-title {
+    color: var(--text-on-dark);
+}
+
+.cards-section .section-lead {
+    color: var(--text-on-dark-muted);
+}
+
+.craft-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.craft-card {
+    background-color: var(--surface-dark-elevated);
+    border: 1px solid var(--border-dark);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+}
+
+.craft-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: var(--space-3);
+}
+
+.craft-icon-inline {
+    color: var(--text-on-dark-muted);
+    flex-shrink: 0;
+}
+
+.craft-title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text-on-dark);
+}
+
+.craft-desc {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--text-on-dark-muted);
+}
+
+/* 5-Genre Legend Row */
+.genre-legend {
+    margin-top: 48px;
+    padding-top: 28px;
+    border-top: 1px solid var(--border-dark);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px 28px;
+    list-style: none;
+    padding-left: 0;
+}
+
+.genre-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.875rem;
+    color: var(--text-on-dark-muted);
+}
+
+/* ==========================================================================
+   Footer (Apple Parchment #f5f5f7)
+   ========================================================================== */
+
+.site-footer {
+    background-color: var(--canvas-light);
+    color: var(--text-on-light-subtle);
+    border-top: 1px solid var(--border-light);
+    padding: 28px 0;
+    font-size: 0.8125rem;
+}
+
+.footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.footer-copy {
+    margin: 0;
+    color: var(--text-on-light-subtle);
+}
+
+.footer-links {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.footer-link {
+    color: var(--text-on-light-muted);
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-apple);
+}
+
+.footer-link:hover {
+    color: var(--text-on-light);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+
+@media (max-width: 900px) {
+    .modes-grid,
+    .craft-grid {
+        grid-template-columns: 1fr;
+        max-width: 520px;
+        margin-inline: auto;
+    }
+}
+
+@media (max-width: 640px) {
+    .hero {
+        padding: 48px 0 64px;
+    }
+
+    .card-stage {
+        margin-top: 44px;
+    }
+
+    .card-stage-composition {
+        gap: 16px;
+    }
+
+    .physical-card--extrait {
+        width: min(210px, 54vw);
+        border-radius: 14px;
+    }
+
+    .physical-card--chance {
+        width: min(148px, 36vw);
+        border-radius: 12px;
+        transform: rotate(3.5deg) translateY(6px);
+    }
+
+    .modes-section,
+    .cards-section {
+        padding: 60px 0;
+    }
+
+    .section-header {
+        margin-bottom: 36px;
+    }
+
+    .mode-card,
+    .craft-card {
+        padding: 22px;
+    }
+
+    .footer-inner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
