@@ -773,13 +773,21 @@
     }
 
     async function refreshAvailableCameras(activeCameraId) {
-        if (typeof Html5Qrcode === 'undefined' || typeof Html5Qrcode.getCameras !== 'function') {
+        // IMPORTANT (iOS Safari) : ne JAMAIS appeler Html5Qrcode.getCameras() pendant qu'un flux
+        // caméra est actif, car getCameras() relance getUserMedia() puis le coupe, ce qui tue
+        // le flux vidéo actif sur iPhone (écran noir). enumerateDevices() lit les caméras sans
+        // rouvrir de flux.
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
             return;
         }
         try {
-            const devices = await Html5Qrcode.getCameras();
-            if (Array.isArray(devices)) {
-                availableCameras = devices;
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoInputs = devices
+                .filter(device => device.kind === 'videoinput' && device.deviceId)
+                .map(device => ({ id: device.deviceId, label: device.label || '' }));
+
+            if (videoInputs.length > 0) {
+                availableCameras = videoInputs;
                 if (typeof activeCameraId === 'string') {
                     const idx = availableCameras.findIndex(cam => cam.id === activeCameraId);
                     if (idx >= 0) currentCameraIndex = idx;
@@ -793,12 +801,31 @@
         }
     }
 
+    function ensureInlineVideoPlayback() {
+        const videoEl = document.querySelector('#reader video');
+        if (!videoEl) return;
+        videoEl.setAttribute('playsinline', 'true');
+        videoEl.setAttribute('webkit-playsinline', 'true');
+        videoEl.muted = true;
+        if (videoEl.paused) {
+            const playPromise = videoEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => {
+                    // Ignoré si déjà en cours de lecture
+                });
+            }
+        }
+    }
+
     async function startCamera(cameraIdOrConfig) {
         if (isCameraStarting) return;
         isCameraStarting = true;
 
         try {
-            await stopCameraSafe();
+            // Ne pas céder le geste utilisateur iOS avec un await inutile si aucune caméra ne tourne
+            if (html5QrCode && isCameraRunning) {
+                await stopCameraSafe();
+            }
 
             if (cameraError) {
                 cameraError.textContent = '';
@@ -821,11 +848,11 @@
                 qrbox: (viewfinderWidth, viewfinderHeight) => {
                     const side = Math.max(120, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.68));
                     return { width: side, height: side };
-                },
-                aspectRatio: 1.0
+                }
             };
 
             await html5QrCode.start(cameraConfig, scanConfig, onScanSuccess, onScanFailure);
+            ensureInlineVideoPlayback();
 
             isCameraRunning = true;
             hasGrantedCameraInSession = true;
