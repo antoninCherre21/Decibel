@@ -259,6 +259,100 @@ body {
     text-align: center;
 }
 
+/* Cartes Chance Audio Effects Selector (below viewfinder) */
+.chance-effects {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chance-effects-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 2px;
+    color: var(--text-on-dark-muted);
+}
+
+.chance-effects-icon {
+    flex-shrink: 0;
+    color: var(--text-on-dark-muted);
+}
+
+.chance-effects-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--text-on-dark-muted);
+}
+
+.chance-effects-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.chance-effect-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background-color: #161617;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text-on-dark);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color var(--duration-fast) var(--ease-apple),
+        border-color var(--duration-fast) var(--ease-apple),
+        color var(--duration-fast) var(--ease-apple),
+        transform var(--duration-fast) var(--ease-apple);
+}
+
+.chance-effect-btn:hover {
+    background-color: var(--surface-dark-elevated);
+    border-color: rgba(255, 255, 255, 0.22);
+}
+
+.chance-effect-btn:active {
+    transform: scale(0.98);
+}
+
+.chance-effect-btn.is-active,
+.chance-effect-btn[aria-pressed="true"] {
+    background-color: rgba(41, 151, 255, 0.16);
+    border-color: #2997ff;
+    color: #ffffff;
+}
+
+.chance-effect-name {
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+}
+
+.chance-effect-tag {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-on-dark-muted);
+}
+
+.chance-effect-btn.is-active .chance-effect-tag,
+.chance-effect-btn[aria-pressed="true"] .chance-effect-tag {
+    color: #7cc0ff;
+}
+
 /* Bespoke Apple-grade live viewfinder (#reader via Html5Qrcode) */
 .scanner-reader,
 #reader {
@@ -448,6 +542,30 @@ body {
     gap: var(--space-5);
 }
 
+/* Active Chance Effect Pill above Vinyl Card */
+.active-effects-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    max-width: 100%;
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    background-color: rgba(41, 151, 255, 0.16);
+    border: 1px solid rgba(41, 151, 255, 0.48);
+    color: #f5f5f7;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    text-align: center;
+}
+
+.active-effects-icon {
+    flex-shrink: 0;
+    color: #7cc0ff;
+}
+
 /* Square 1:1 Physical Card Stage */
 .card-flip-scene {
     width: 100%;
@@ -549,6 +667,14 @@ body {
 
 .decibel-card.is-playing .vinyl-disc {
     animation-play-state: running;
+}
+
+.decibel-card.effect-fast .vinyl-disc {
+    animation-duration: 3.25s;
+}
+
+.decibel-card.effect-slow .vinyl-disc {
+    animation-duration: 13s;
 }
 
 @keyframes vinyl-spin {
@@ -659,6 +785,12 @@ body {
 
 .decibel-card.is-playing .spindle-bars span:nth-child(3) {
     animation-delay: 0.36s;
+}
+
+.decibel-card.is-stutter-muted .spindle-bars span {
+    animation: none;
+    height: 2px;
+    opacity: 0.35;
 }
 
 @keyframes eq-pulse {

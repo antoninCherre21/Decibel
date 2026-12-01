@@ -3,22 +3,47 @@ import os
 import textwrap
 from utils import get_mode_arg, get_paths, load_json, safe_resolve_within
 
+TYPE_STYLES = {
+    "bonus": {
+        "label": "BONUS",
+        "color": (39, 174, 96),     # Vert Décibel (#27AE60)
+    },
+    "malus": {
+        "label": "MALUS",
+        "color": (230, 126, 34),    # Orange Décibel (#E67E22)
+    },
+    "interaction": {
+        "label": "INTERACTION",
+        "color": (155, 89, 182),    # Violet Décibel (#9B59B6)
+    },
+}
+DEFAULT_TYPE_STYLE = {
+    "label": "CHANCE",
+    "color": (18, 22, 45),          # Bleu Décibel
+}
+
+
 def get_fonts(base_path):
     font_path_title = os.path.join(base_path, "fonts", "COOPBL.TTF")
     font_path_desc = os.path.join(base_path, "fonts", "KeeponTruckin.ttf")
     
     try:
-        title_font = ImageFont.truetype(font_path_title, size=70)
+        title_font = ImageFont.truetype(font_path_title, size=62)
     except IOError:
-        title_font = ImageFont.load_default(size=50)
+        title_font = ImageFont.load_default(size=48)
         
     try:
         # On utilise une taille plus petite pour la description
-        desc_font = ImageFont.truetype(font_path_title, size=40)
+        desc_font = ImageFont.truetype(font_path_title, size=36)
     except IOError:
-        desc_font = ImageFont.load_default(size=30)
+        desc_font = ImageFont.load_default(size=28)
+
+    try:
+        badge_font = ImageFont.truetype(font_path_title, size=28)
+    except IOError:
+        badge_font = ImageFont.load_default(size=24)
         
-    return title_font, desc_font
+    return title_font, desc_font, badge_font
 
 def draw_text_centered(draw, text, font, y_pos, image_width, fill="black"):
     bbox = draw.textbbox((0, 0), text, font=font)
@@ -26,7 +51,26 @@ def draw_text_centered(draw, text, font, y_pos, image_width, fill="black"):
     x_pos = (image_width - text_w) / 2
     draw.text((x_pos, y_pos), text, font=font, fill=fill)
 
-def generate_versos(paths, copies_per_card=2):
+def draw_type_badge(draw, label, badge_font, y_pos, image_width, bg_color):
+    bbox = draw.textbbox((0, 0), label, font=badge_font)
+    text_w = bbox[2] - bbox[0]
+    text_h = bbox[3] - bbox[1]
+    pad_x = 34
+    pad_y = 14
+    pill_w = text_w + pad_x * 2
+    pill_h = text_h + pad_y * 2
+    x0 = (image_width - pill_w) / 2
+    y0 = y_pos
+    draw.rounded_rectangle(
+        [x0, y0, x0 + pill_w, y0 + pill_h],
+        radius=pill_h / 2,
+        fill=bg_color,
+    )
+    text_x = (image_width - text_w) / 2
+    text_y = y0 + (pill_h - text_h) / 2 - bbox[1]
+    draw.text((text_x, text_y), label, font=badge_font, fill="white")
+
+def generate_versos(paths, default_copies=2):
     db_path = paths["db_chances"]
     cartes_dir = paths["cartes_chances"]
     logos_dir = os.path.join(paths["img"], "logos_cartesChances")
@@ -38,7 +82,7 @@ def generate_versos(paths, copies_per_card=2):
         print(f"Aucune donnée dans {db_path}.")
         return []
         
-    title_font, desc_font = get_fonts(paths["base"])
+    title_font, desc_font, badge_font = get_fonts(paths["base"])
     CARD_W = 803
     CARD_H = 1092
     generated_files = []
@@ -49,13 +93,29 @@ def generate_versos(paths, copies_per_card=2):
         titre = card["titre"]
         desc = card["description"]
         logo_file = card.get("logo", "")
+        card_type = str(card.get("type", "")).strip().lower()
+        copies = int(card.get("exemplaires", default_copies))
+        style = TYPE_STYLES.get(card_type, DEFAULT_TYPE_STYLE)
+        accent_color = style["color"]
         
         # Création de l'image (fond blanc)
         img = Image.new("RGB", (CARD_W, CARD_H), "white")
         draw = ImageDraw.Draw(img)
+
+        # Cadre coloré selon le type de carte (lecture instantanée)
+        border_margin = 28
+        draw.rounded_rectangle(
+            [border_margin, border_margin, CARD_W - border_margin, CARD_H - border_margin],
+            radius=36,
+            outline=accent_color,
+            width=12,
+        )
+
+        # Pastille de catégorie (BONUS / MALUS / INTERACTION)
+        draw_type_badge(draw, style["label"], badge_font, 66, CARD_W, accent_color)
         
-        # Titre (en haut)
-        draw_text_centered(draw, titre, title_font, 120, CARD_W, fill=(18, 22, 45)) # Bleu Décibel
+        # Titre (en haut, sous la pastille)
+        draw_text_centered(draw, titre, title_font, 146, CARD_W, fill=(18, 22, 45)) # Bleu Décibel
         
         # Logo (au centre)
         if logo_file:
@@ -63,10 +123,10 @@ def generate_versos(paths, copies_per_card=2):
             if logo_path and os.path.exists(logo_path):
                 try:
                     logo_img = Image.open(logo_path).convert("RGBA")
-                    # Redimensionner le logo (max 400x400)
-                    logo_img.thumbnail((400, 400), Image.Resampling.LANCZOS)
+                    # Redimensionner le logo (max 380x380)
+                    logo_img.thumbnail((380, 380), Image.Resampling.LANCZOS)
                     lx = (CARD_W - logo_img.width) // 2
-                    ly = (CARD_H - logo_img.height) // 2 - 50 # Un peu plus haut que le centre exact
+                    ly = (CARD_H - logo_img.height) // 2 - 40
                     img.paste(logo_img, (lx, ly), logo_img)
                 except Exception as e:
                     print(f"Erreur avec le logo {logo_file}: {e}")
@@ -74,14 +134,14 @@ def generate_versos(paths, copies_per_card=2):
                 print(f"Attention: logo {logo_file} introuvable.")
                 
         # Description (en bas, multiligne)
-        margin = 80
+        margin = 84
         max_width = CARD_W - (margin * 2)
         chars_per_line = int(max_width / 20)
         wrapped_text = textwrap.fill(desc, width=chars_per_line)
         
         bbox = draw.multiline_textbbox((0, 0), wrapped_text, font=desc_font, align="center")
         text_h = bbox[3] - bbox[1]
-        y_pos = CARD_H - 180 - text_h
+        y_pos = CARD_H - 130 - text_h
         
         draw.multiline_text((CARD_W/2, y_pos), wrapped_text, font=desc_font, fill="black", anchor="ma", align="center")
         
@@ -90,11 +150,11 @@ def generate_versos(paths, copies_per_card=2):
         out_path = os.path.join(cartes_dir, out_filename)
         img.save(out_path)
         
-        # Ajouter à la liste selon le nombre d'exemplaires souhaité
-        for _ in range(copies_per_card):
+        # Ajouter à la liste selon le nombre d'exemplaires défini sur la carte
+        for _ in range(max(0, copies)):
             generated_files.append(out_path)
             
-    print(f"✅ {len(cards_data)} cartes chances générées (x{copies_per_card} exemplaires = {len(generated_files)} cartes totales).")
+    print(f"✅ {len(cards_data)} cartes chances uniques générées ({len(generated_files)} cartes totales dans le paquet).")
     return generated_files
 
 def draw_crop_marks(draw, x_positions, y_positions, width, height, margin_x, margin_y):
@@ -202,8 +262,8 @@ def main():
     mode = get_mode_arg()
     paths = get_paths(mode)
     
-    COPIES_PER_CARD = 2
-    verso_paths = generate_versos(paths, copies_per_card=COPIES_PER_CARD)
+    DEFAULT_COPIES = 2
+    verso_paths = generate_versos(paths, default_copies=DEFAULT_COPIES)
     generate_planches(paths, verso_paths)
     
     print("\n🎉 Terminé ! Les planches de cartes chances sont prêtes.")

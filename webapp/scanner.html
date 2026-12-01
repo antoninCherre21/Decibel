@@ -97,20 +97,33 @@
                     <div class="loading-spinner" aria-hidden="true"></div>
                     <p class="camera-loading-label">Ouverture de la caméra…</p>
                 </div>
+            </div>
 
-                <button
-                    id="btn-switch-camera"
-                    type="button"
-                    class="btn-switch-camera"
-                    aria-label="Changer de caméra"
-                    hidden
-                >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M20 7h-3.2l-1.4-2H8.6L7.2 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                        <path d="M9.5 13a2.8 2.8 0 0 1 4.8-1.9l.7.7M14.5 14a2.8 2.8 0 0 1-4.8 1.9l-.7-.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <div class="chance-effects" role="group" aria-labelledby="chance-effects-title">
+                <div class="chance-effects-header">
+                    <svg class="chance-effects-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M11.2 2.2L4.5 11.1H9.8L8.8 17.8L15.5 8.9H10.2L11.2 2.2Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    <span>Inverser</span>
-                </button>
+                    <span id="chance-effects-title" class="chance-effects-label">Effet Carte Chance</span>
+                </div>
+                <div class="chance-effects-grid">
+                    <button type="button" class="chance-effect-btn" data-effect="fast" aria-pressed="false">
+                        <span class="chance-effect-name">Avance Rapide</span>
+                        <span class="chance-effect-tag">×2</span>
+                    </button>
+                    <button type="button" class="chance-effect-btn" data-effect="slow" aria-pressed="false">
+                        <span class="chance-effect-name">Ralenti</span>
+                        <span class="chance-effect-tag">×0.5</span>
+                    </button>
+                    <button type="button" class="chance-effect-btn" data-effect="clip5" aria-pressed="false">
+                        <span class="chance-effect-name">Silence Radio</span>
+                        <span class="chance-effect-tag">5 s</span>
+                    </button>
+                    <button type="button" class="chance-effect-btn" data-effect="stutter" aria-pressed="false">
+                        <span class="chance-effect-name">Grésillement</span>
+                        <span class="chance-effect-tag">Haché</span>
+                    </button>
+                </div>
             </div>
 
             <p class="scanner-footnote">L'extrait démarre automatiquement sans dévoiler la réponse.</p>
@@ -118,6 +131,13 @@
 
         <!-- 3. Écran du Lecteur Audio — Rituel de la carte physique -->
         <section id="player-screen" class="player-screen" aria-label="Lecteur d'extrait musical" hidden>
+            <div id="active-effects-badge" class="active-effects-badge" hidden>
+                <svg class="active-effects-icon" width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M11.2 2.2L4.5 11.1H9.8L8.8 17.8L15.5 8.9H10.2L11.2 2.2Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span id="active-effects-text"></span>
+            </div>
+
             <div class="card-flip-scene">
                 <div
                     id="decibel-card"

@@ -28,6 +28,20 @@
         'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
     ];
 
+    // Effets audio Cartes Chance (armés sur l'écran scanner, one-shot par carte)
+    const CLIP5_LIMIT_SECONDS = 5.0;
+    const STUTTER_ON_MS = 1000;
+    const STUTTER_OFF_MS = 850;
+    const DEFAULT_MYSTERY_HINT = "Écoutez l'extrait… la réponse s'affichera à la fin.";
+    const CLIP5_FINISHED_HINT = '5 secondes écoulées — affichez la réponse quand vous êtes prêts.';
+    const CHANCE_EFFECT_ORDER = ['fast', 'slow', 'clip5', 'stutter'];
+    const CHANCE_EFFECT_LABELS = {
+        fast: 'Avance Rapide (×2)',
+        slow: 'Ralenti (×0.5)',
+        clip5: 'Silence Radio (5 s)',
+        stutter: 'Grésillement (Haché)'
+    };
+
     const urlParams = new URLSearchParams(window.location.search);
     const requestedMode = (urlParams.get('mode') || 'music').trim().toLowerCase();
     const currentMode = ALLOWED_MODES.includes(requestedMode) ? requestedMode : 'music';
@@ -38,8 +52,6 @@
     let isCameraRunning = false;
     let isCameraStarting = false;
     let hasGrantedCameraInSession = false;
-    let availableCameras = [];
-    let currentCameraIndex = 0;
     let isHandlingScan = false;
     let isRevealed = false;
     let currentAudio = null;
@@ -47,6 +59,16 @@
     let isSeeking = false;
     let toastTimer = null;
     let volumeRampFrameId = null;
+
+    const activeEffects = {
+        fast: false,
+        slow: false,
+        clip5: false,
+        stutter: false
+    };
+    let clip5WatchIntervalId = null;
+    let stutterTimerId = null;
+    let isStutterMuted = false;
 
     // --- Éléments UI ---
     const modeBadge = document.getElementById('mode-badge');
@@ -66,9 +88,11 @@
     const btnStartCamera = document.getElementById('btn-start-camera');
     const cameraError = document.getElementById('camera-error');
     const cameraLoading = document.getElementById('camera-loading');
-    const btnSwitchCamera = document.getElementById('btn-switch-camera');
+    const chanceEffectButtons = Array.from(document.querySelectorAll('.chance-effect-btn'));
 
     const playerScreen = document.getElementById('player-screen');
+    const activeEffectsBadge = document.getElementById('active-effects-badge');
+    const activeEffectsText = document.getElementById('active-effects-text');
 
     const decibelCard = document.getElementById('decibel-card');
     const cardDifficulty = document.getElementById('card-difficulty');
@@ -217,6 +241,186 @@
         volumeRampFrameId = requestAnimationFrame(step);
     }
 
+    // --- Effets audio Cartes Chance ---
+    function syncChanceEffectsUI() {
+        chanceEffectButtons.forEach(btn => {
+            const key = btn.dataset.effect;
+            const isActive = Boolean(key && activeEffects[key]);
+            btn.classList.toggle('is-active', isActive);
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+
+        if (decibelCard) {
+            decibelCard.classList.toggle('effect-fast', activeEffects.fast);
+            decibelCard.classList.toggle('effect-slow', activeEffects.slow);
+        }
+
+        if (activeEffectsBadge && activeEffectsText) {
+            const labels = CHANCE_EFFECT_ORDER
+                .filter(key => activeEffects[key])
+                .map(key => CHANCE_EFFECT_LABELS[key]);
+
+            if (labels.length > 0) {
+                activeEffectsText.textContent = `Carte Chance · ${labels.join(' + ')}`;
+                activeEffectsBadge.hidden = false;
+            } else {
+                activeEffectsText.textContent = '';
+                activeEffectsBadge.hidden = true;
+            }
+        }
+    }
+
+    function toggleChanceEffect(effectKey) {
+        if (!Object.prototype.hasOwnProperty.call(activeEffects, effectKey)) return;
+        const nextState = !activeEffects[effectKey];
+        activeEffects[effectKey] = nextState;
+
+        if (effectKey === 'fast' && nextState) {
+            activeEffects.slow = false;
+        } else if (effectKey === 'slow' && nextState) {
+            activeEffects.fast = false;
+        }
+
+        syncChanceEffectsUI();
+    }
+
+    function resetChanceEffects() {
+        CHANCE_EFFECT_ORDER.forEach(key => {
+            activeEffects[key] = false;
+        });
+        syncChanceEffectsUI();
+    }
+
+    function applyPlaybackRate(audioEl) {
+        if (!audioEl) return;
+        const rate = activeEffects.fast ? 2.0 : activeEffects.slow ? 0.5 : 1.0;
+        const preservePitch = rate === 1.0;
+
+        try {
+            audioEl.preservesPitch = preservePitch;
+            audioEl.mozPreservesPitch = preservePitch;
+            audioEl.webkitPreservesPitch = preservePitch;
+        } catch {
+            // Ignoré si le navigateur ne supporte pas ces propriétés
+        }
+
+        try {
+            audioEl.defaultPlaybackRate = rate;
+            audioEl.playbackRate = rate;
+        } catch {
+            // Ignoré si le taux n'est pas encore modifiable
+        }
+    }
+
+    function getEffectiveDuration(audioEl) {
+        const rawDuration =
+            audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0
+                ? audioEl.duration
+                : 0;
+        if (activeEffects.clip5) {
+            return rawDuration > 0 ? Math.min(rawDuration, CLIP5_LIMIT_SECONDS) : CLIP5_LIMIT_SECONDS;
+        }
+        return rawDuration;
+    }
+
+    function stopClip5Watcher() {
+        if (clip5WatchIntervalId !== null) {
+            clearInterval(clip5WatchIntervalId);
+            clip5WatchIntervalId = null;
+        }
+    }
+
+    function setStutterMutedState(audioEl, muted) {
+        isStutterMuted = Boolean(muted);
+        if (audioEl) {
+            audioEl.muted = isStutterMuted;
+        }
+        if (decibelCard) {
+            decibelCard.classList.toggle('is-stutter-muted', isStutterMuted);
+        }
+    }
+
+    function stopStutterLoop(audioEl) {
+        if (stutterTimerId !== null) {
+            clearTimeout(stutterTimerId);
+            stutterTimerId = null;
+        }
+        setStutterMutedState(audioEl || currentAudio, false);
+    }
+
+    function startStutterLoop(audioEl) {
+        stopStutterLoop(audioEl);
+        if (
+            !activeEffects.stutter ||
+            !audioEl ||
+            currentAudio !== audioEl ||
+            isRevealed ||
+            audioEl.paused ||
+            audioEl.ended
+        ) {
+            return;
+        }
+
+        function scheduleNext(nextMuted) {
+            const delay = nextMuted ? STUTTER_ON_MS : STUTTER_OFF_MS;
+            stutterTimerId = setTimeout(() => {
+                stutterTimerId = null;
+                if (
+                    !activeEffects.stutter ||
+                    currentAudio !== audioEl ||
+                    isRevealed ||
+                    audioEl.paused ||
+                    audioEl.ended
+                ) {
+                    setStutterMutedState(audioEl, false);
+                    return;
+                }
+                setStutterMutedState(audioEl, nextMuted);
+                scheduleNext(!nextMuted);
+            }, delay);
+        }
+
+        setStutterMutedState(audioEl, false);
+        scheduleNext(true);
+    }
+
+    function enforceClip5Limit(audioEl) {
+        if (!activeEffects.clip5 || !audioEl || currentAudio !== audioEl) {
+            return false;
+        }
+        if (audioEl.currentTime >= CLIP5_LIMIT_SECONDS) {
+            stopClip5Watcher();
+            stopStutterLoop(audioEl);
+            audioEl.pause();
+            try {
+                audioEl.currentTime = CLIP5_LIMIT_SECONDS;
+            } catch {
+                // Ignoré si le média n'autorise pas le seek exact
+            }
+            setPlayingState(false);
+            updateSeekVisual(CLIP5_LIMIT_SECONDS, getEffectiveDuration(audioEl));
+            if (mysteryHint) {
+                mysteryHint.textContent = CLIP5_FINISHED_HINT;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    function startClip5Watcher(audioEl) {
+        stopClip5Watcher();
+        if (!activeEffects.clip5 || !audioEl) return;
+        clip5WatchIntervalId = setInterval(() => {
+            if (currentAudio !== audioEl || audioEl.paused || audioEl.ended) {
+                stopClip5Watcher();
+                return;
+            }
+            if (!enforceClip5Limit(audioEl) && !isSeeking) {
+                updateSeekVisual(audioEl.currentTime, getEffectiveDuration(audioEl));
+            }
+        }, 40);
+    }
+
     function setRevealed(revealed) {
         isRevealed = Boolean(revealed);
 
@@ -237,6 +441,12 @@
         }
         if (btnReveal) {
             btnReveal.textContent = isRevealed ? 'Masquer la réponse' : 'Afficher la réponse';
+        }
+
+        if (isRevealed) {
+            stopStutterLoop(currentAudio);
+        } else if (currentAudio && !currentAudio.paused && !currentAudio.ended && activeEffects.stutter) {
+            startStutterLoop(currentAudio);
         }
 
         if (currentAudio && !currentAudio.paused && !currentAudio.ended) {
@@ -291,7 +501,8 @@
             audioCurrent.textContent = formatTime(clampedCurrent);
         }
         if (audioDuration) {
-            audioDuration.textContent = safeDuration > 0 ? formatTime(safeDuration) : '0:30';
+            const fallbackLabel = activeEffects.clip5 ? formatTime(CLIP5_LIMIT_SECONDS) : '0:30';
+            audioDuration.textContent = safeDuration > 0 ? formatTime(safeDuration) : fallbackLabel;
         }
     }
 
@@ -342,6 +553,8 @@
 
     function stopCurrentAudio() {
         cancelVolumeRamp();
+        stopClip5Watcher();
+        stopStutterLoop(currentAudio);
         if (currentAudio) {
             currentAudio.pause();
             currentAudio.removeAttribute('src');
@@ -465,6 +678,7 @@
             currentIdx += 1;
             audioEl.src = nextUrl;
             audioEl.load();
+            applyPlaybackRate(audioEl);
             const playPromise = audioEl.play();
             if (playPromise && typeof playPromise.catch === 'function') {
                 playPromise.catch(() => {
@@ -482,18 +696,32 @@
             if (currentAudio !== audioEl) return;
             if (audioError) audioError.hidden = true;
             if (btnReportAudio) btnReportAudio.hidden = true;
+            applyPlaybackRate(audioEl);
+            if (activeEffects.clip5 && audioEl.currentTime >= CLIP5_LIMIT_SECONDS) {
+                audioEl.currentTime = 0;
+                if (mysteryHint) {
+                    mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+                }
+            }
             setPlayingState(true);
+            startClip5Watcher(audioEl);
+            startStutterLoop(audioEl);
         });
 
         audioEl.addEventListener('pause', () => {
             if (currentAudio !== audioEl) return;
+            stopClip5Watcher();
+            stopStutterLoop(audioEl);
             setPlayingState(false);
         });
 
         audioEl.addEventListener('ended', () => {
             if (currentAudio !== audioEl) return;
+            stopClip5Watcher();
+            stopStutterLoop(audioEl);
             setPlayingState(false);
-            updateSeekVisual(audioEl.duration || 0, audioEl.duration || 0);
+            const effectiveDuration = getEffectiveDuration(audioEl);
+            updateSeekVisual(effectiveDuration, effectiveDuration);
             if (!isRevealed) {
                 setRevealed(true);
             }
@@ -501,12 +729,15 @@
 
         audioEl.addEventListener('loadedmetadata', () => {
             if (currentAudio !== audioEl) return;
-            updateSeekVisual(audioEl.currentTime, audioEl.duration);
+            applyPlaybackRate(audioEl);
+            updateSeekVisual(audioEl.currentTime, getEffectiveDuration(audioEl));
         });
 
         audioEl.addEventListener('timeupdate', () => {
-            if (currentAudio !== audioEl || isSeeking) return;
-            updateSeekVisual(audioEl.currentTime, audioEl.duration);
+            if (currentAudio !== audioEl) return;
+            if (enforceClip5Limit(audioEl)) return;
+            if (isSeeking) return;
+            updateSeekVisual(audioEl.currentTime, getEffectiveDuration(audioEl));
         });
 
         audioContainer.appendChild(audioEl);
@@ -573,12 +804,6 @@
             });
         }
 
-        if (btnSwitchCamera) {
-            btnSwitchCamera.addEventListener('click', () => {
-                switchCamera();
-            });
-        }
-
         if (btnReveal) {
             btnReveal.addEventListener('click', toggleReveal);
         }
@@ -593,13 +818,26 @@
             });
         }
 
+        chanceEffectButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                toggleChanceEffect(btn.dataset.effect);
+            });
+        });
+
         if (btnPlayPause) {
             btnPlayPause.addEventListener('click', () => {
                 if (!currentAudio) return;
                 if (currentAudio.paused || currentAudio.ended) {
-                    if (currentAudio.ended) {
+                    if (
+                        currentAudio.ended ||
+                        (activeEffects.clip5 && currentAudio.currentTime >= CLIP5_LIMIT_SECONDS - 0.05)
+                    ) {
                         currentAudio.currentTime = 0;
+                        if (mysteryHint) {
+                            mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+                        }
                     }
+                    applyPlaybackRate(currentAudio);
                     const playPromise = currentAudio.play();
                     if (playPromise && typeof playPromise.catch === 'function') {
                         playPromise.catch(() => {
@@ -616,7 +854,11 @@
             btnReplay.addEventListener('click', () => {
                 if (!currentAudio) return;
                 currentAudio.currentTime = 0;
-                updateSeekVisual(0, currentAudio.duration);
+                if (mysteryHint) {
+                    mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+                }
+                updateSeekVisual(0, getEffectiveDuration(currentAudio));
+                applyPlaybackRate(currentAudio);
                 const playPromise = currentAudio.play();
                 if (playPromise && typeof playPromise.catch === 'function') {
                     playPromise.catch(() => {
@@ -637,12 +879,19 @@
                 isSeeking = false;
             });
             audioSeek.addEventListener('input', () => {
-                if (!currentAudio || !Number.isFinite(currentAudio.duration) || currentAudio.duration <= 0) {
+                const effectiveDuration = getEffectiveDuration(currentAudio);
+                if (!currentAudio || effectiveDuration <= 0) {
                     return;
                 }
                 const pct = parseFloat(audioSeek.value);
                 if (!Number.isFinite(pct)) return;
-                const targetTime = (pct / 100) * currentAudio.duration;
+                let targetTime = (pct / 100) * effectiveDuration;
+                if (activeEffects.clip5) {
+                    targetTime = Math.min(targetTime, CLIP5_LIMIT_SECONDS);
+                    if (targetTime < CLIP5_LIMIT_SECONDS && mysteryHint) {
+                        mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+                    }
+                }
                 currentAudio.currentTime = targetTime;
                 audioSeek.style.setProperty('--seek-progress', `${pct.toFixed(2)}%`);
                 if (audioCurrent) {
@@ -698,7 +947,6 @@
     function showCameraPromptState(errorMessage = '') {
         if (cameraLoading) cameraLoading.hidden = true;
         if (scannerReticle) scannerReticle.hidden = true;
-        if (btnSwitchCamera) btnSwitchCamera.hidden = true;
         if (cameraPrompt) cameraPrompt.hidden = false;
 
         if (cameraError) {
@@ -753,7 +1001,6 @@
 
     async function stopCameraSafe() {
         if (scannerReticle) scannerReticle.hidden = true;
-        if (btnSwitchCamera) btnSwitchCamera.hidden = true;
 
         if (html5QrCode && isCameraRunning) {
             isCameraRunning = false;
@@ -769,35 +1016,6 @@
             }
         } else {
             isCameraRunning = false;
-        }
-    }
-
-    async function refreshAvailableCameras(activeCameraId) {
-        // IMPORTANT (iOS Safari) : ne JAMAIS appeler Html5Qrcode.getCameras() pendant qu'un flux
-        // caméra est actif, car getCameras() relance getUserMedia() puis le coupe, ce qui tue
-        // le flux vidéo actif sur iPhone (écran noir). enumerateDevices() lit les caméras sans
-        // rouvrir de flux.
-        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
-            return;
-        }
-        try {
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            const videoInputs = devices
-                .filter(device => device.kind === 'videoinput' && device.deviceId)
-                .map(device => ({ id: device.deviceId, label: device.label || '' }));
-
-            if (videoInputs.length > 0) {
-                availableCameras = videoInputs;
-                if (typeof activeCameraId === 'string') {
-                    const idx = availableCameras.findIndex(cam => cam.id === activeCameraId);
-                    if (idx >= 0) currentCameraIndex = idx;
-                }
-                if (btnSwitchCamera) {
-                    btnSwitchCamera.hidden = !(isCameraRunning && availableCameras.length > 1);
-                }
-            }
-        } catch {
-            // Optionnel : ne bloque pas le scan si l'énumération échoue
         }
     }
 
@@ -817,7 +1035,7 @@
         }
     }
 
-    async function startCamera(cameraIdOrConfig) {
+    async function startCamera() {
         if (isCameraStarting) return;
         isCameraStarting = true;
 
@@ -842,7 +1060,6 @@
                 html5QrCode = new Html5Qrcode('reader', { verbose: false });
             }
 
-            const cameraConfig = cameraIdOrConfig || { facingMode: 'environment' };
             const scanConfig = {
                 fps: 10,
                 qrbox: (viewfinderWidth, viewfinderHeight) => {
@@ -855,7 +1072,36 @@
                 }
             };
 
-            await html5QrCode.start(cameraConfig, scanConfig, onScanSuccess, onScanFailure);
+            // Toujours privilégier strictement la caméra arrière (dos du téléphone).
+            // Repli automatique sur facingMode: 'environment' uniquement sur les appareils sans caméra arrière (ex: PC).
+            try {
+                await html5QrCode.start(
+                    { facingMode: { exact: 'environment' } },
+                    scanConfig,
+                    onScanSuccess,
+                    onScanFailure
+                );
+            } catch (exactErr) {
+                const errName = exactErr && exactErr.name ? String(exactErr.name) : '';
+                const errMsg = `${errName} ${typeof exactErr === 'string' ? exactErr : exactErr?.message || ''}`.toLowerCase();
+                const isConstraintMismatch =
+                    errName === 'OverconstrainedError' ||
+                    errName === 'ConstraintNotSatisfiedError' ||
+                    errMsg.includes('overconstrained') ||
+                    errMsg.includes('constraint');
+
+                if (!isConstraintMismatch) {
+                    throw exactErr;
+                }
+
+                await html5QrCode.start(
+                    { facingMode: 'environment' },
+                    scanConfig,
+                    onScanSuccess,
+                    onScanFailure
+                );
+            }
+
             ensureInlineVideoPlayback();
 
             isCameraRunning = true;
@@ -864,22 +1110,11 @@
             if (cameraLoading) cameraLoading.hidden = true;
             if (cameraPrompt) cameraPrompt.hidden = true;
             if (scannerReticle) scannerReticle.hidden = false;
-
-            await refreshAvailableCameras(typeof cameraIdOrConfig === 'string' ? cameraIdOrConfig : null);
         } catch (err) {
             isCameraRunning = false;
             showCameraPromptState(getFriendlyCameraError(err));
         } finally {
             isCameraStarting = false;
-        }
-    }
-
-    async function switchCamera() {
-        if (availableCameras.length <= 1 || isCameraStarting) return;
-        currentCameraIndex = (currentCameraIndex + 1) % availableCameras.length;
-        const targetCamera = availableCameras[currentCameraIndex];
-        if (targetCamera && targetCamera.id) {
-            await startCamera(targetCamera.id);
         }
     }
 
@@ -890,10 +1125,13 @@
 
         stopCurrentAudio();
         setRevealed(false);
+        resetChanceEffects();
+        if (mysteryHint) {
+            mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+        }
 
         if (hasGrantedCameraInSession) {
-            const preferredId = availableCameras[currentCameraIndex]?.id;
-            startCamera(preferredId);
+            startCamera();
             return;
         }
 
@@ -1007,6 +1245,10 @@
             }
 
             // Toujours commencer face Mystère pour éviter tout spoiler en blind-test
+            if (mysteryHint) {
+                mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+            }
+            syncChanceEffectsUI();
             setRevealed(false);
 
             const coverUrls = buildMediaCandidates(
@@ -1039,6 +1281,7 @@
 
             playerCover.onerror = null;
             playerCover.src = 'img/LOGO.png';
+            if (activeEffectsBadge) activeEffectsBadge.hidden = true;
             stopCurrentAudio();
             setRevealed(true);
         }
