@@ -47,6 +47,9 @@
     const currentMode = ALLOWED_MODES.includes(requestedMode) ? requestedMode : 'music';
     const DB_URL = `../modes/${currentMode}/db.json`;
 
+    // WAV silencieux minimal (1 échantillon) pour déverrouiller l'élément <audio> unique sur iOS Safari
+    const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
     let playlistData = [];
     let html5QrCode = null;
     let isCameraRunning = false;
@@ -54,6 +57,12 @@
     let hasGrantedCameraInSession = false;
     let isHandlingScan = false;
     let isRevealed = false;
+    let sharedAudio = null;
+    let isAudioUnlocked = false;
+    let playbackSessionId = 0;
+    let activeAudioUrls = [];
+    let activeAudioIdx = 0;
+    let pendingAutoplayRetry = false;
     let currentAudio = null;
     let currentSong = null;
     let isSeeking = false;
@@ -160,21 +169,21 @@
             const monthName = FRENCH_MONTHS[monthIdx];
             if (monthName && day >= 1 && day <= 31) {
                 const dayLabel = day === 1 ? '1er' : String(day);
-                return { year, fullDate: `${dayLabel} ${monthName} ${year}` };
+                return { year, fullDate: `${dayLabel} ${monthName}` };
             }
-            return { year, fullDate: year };
+            return { year, fullDate: '' };
         }
 
         const yearMonthMatch = /^(\d{4})-(\d{2})$/.exec(trimmed);
         if (yearMonthMatch) {
             const year = yearMonthMatch[1];
             const monthName = FRENCH_MONTHS[parseInt(yearMonthMatch[2], 10) - 1] || '';
-            return { year, fullDate: monthName ? `${monthName} ${year}` : year };
+            return { year, fullDate: monthName };
         }
 
         const yearOnlyMatch = /^(\d{4})/.exec(trimmed);
         if (yearOnlyMatch) {
-            return { year: yearOnlyMatch[1], fullDate: yearOnlyMatch[1] };
+            return { year: yearOnlyMatch[1], fullDate: '' };
         }
 
         return { year: trimmed, fullDate: '' };
@@ -552,18 +561,23 @@
     }
 
     function stopCurrentAudio() {
+        playbackSessionId += 1;
+        pendingAutoplayRetry = false;
+        activeAudioUrls = [];
+        activeAudioIdx = 0;
         cancelVolumeRamp();
         stopClip5Watcher();
-        stopStutterLoop(currentAudio);
-        if (currentAudio) {
-            currentAudio.pause();
-            currentAudio.removeAttribute('src');
-            currentAudio.load();
-            currentAudio = null;
+        stopStutterLoop(sharedAudio || currentAudio);
+        if (sharedAudio) {
+            sharedAudio.pause();
+            try {
+                sharedAudio.currentTime = 0;
+            } catch {
+                // Ignoré si aucun média n'est chargé
+            }
+            sharedAudio.muted = false;
         }
-        if (audioContainer) {
-            audioContainer.replaceChildren();
-        }
+        currentAudio = null;
         resetAudioUI();
         setAudioControlsEnabled(false);
     }
@@ -644,56 +658,37 @@
         playerCover.src = fallbackList[0];
     }
 
-    function renderAudioPlayer(audioUrls) {
-        stopCurrentAudio();
-
-        if (!audioUrls.length) {
-            showAudioErrorWithReport('Aucune source audio disponible pour ce titre.');
-            return;
-        }
+    function ensureSharedAudio() {
+        if (sharedAudio) return sharedAudio;
 
         const audioEl = document.createElement('audio');
         audioEl.preload = 'auto';
-        audioEl.autoplay = true;
-        try {
-            audioEl.volume = 1.0;
-        } catch {
-            // Ignoré sur les navigateurs où le volume est contrôlé par le matériel
-        }
-        currentAudio = audioEl;
-        setAudioControlsEnabled(true);
-
-        let currentIdx = 0;
-
-        function tryNextSource() {
-            if (currentAudio !== audioEl) return;
-            if (currentIdx >= audioUrls.length) {
-                setPlayingState(false);
-                setAudioControlsEnabled(false);
-                showAudioErrorWithReport("Impossible de lire l'extrait audio (sources indisponibles).");
-                return;
-            }
-
-            const nextUrl = audioUrls[currentIdx];
-            currentIdx += 1;
-            audioEl.src = nextUrl;
-            audioEl.load();
-            applyPlaybackRate(audioEl);
-            const playPromise = audioEl.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-                playPromise.catch(() => {
-                    // Autoplay peut être bloqué par le navigateur ; l'utilisateur peut cliquer sur Play
-                    setPlayingState(false);
-                });
-            }
-        }
+        audioEl.setAttribute('playsinline', 'true');
+        audioEl.setAttribute('webkit-playsinline', 'true');
+        sharedAudio = audioEl;
 
         audioEl.addEventListener('error', () => {
-            tryNextSource();
+            if (currentAudio !== audioEl) return;
+            tryNextAudioSource(playbackSessionId);
+        });
+
+        audioEl.addEventListener('canplay', () => {
+            if (currentAudio !== audioEl || !pendingAutoplayRetry) return;
+            pendingAutoplayRetry = false;
+            applyPlaybackRate(audioEl);
+            if (audioEl.paused && !audioEl.ended) {
+                const retryPromise = audioEl.play();
+                if (retryPromise && typeof retryPromise.catch === 'function') {
+                    retryPromise.catch(() => {
+                        setPlayingState(false);
+                    });
+                }
+            }
         });
 
         audioEl.addEventListener('play', () => {
             if (currentAudio !== audioEl) return;
+            pendingAutoplayRetry = false;
             if (audioError) audioError.hidden = true;
             if (btnReportAudio) btnReportAudio.hidden = true;
             applyPlaybackRate(audioEl);
@@ -740,8 +735,96 @@
             updateSeekVisual(audioEl.currentTime, getEffectiveDuration(audioEl));
         });
 
-        audioContainer.appendChild(audioEl);
-        tryNextSource();
+        if (audioContainer) {
+            audioContainer.replaceChildren(audioEl);
+        }
+        return audioEl;
+    }
+
+    function unlockSharedAudio() {
+        if (isAudioUnlocked) return;
+        const audioEl = ensureSharedAudio();
+        // Si une piste est déjà en cours, ne pas interrompre sa source
+        if (currentAudio === audioEl) {
+            isAudioUnlocked = true;
+            return;
+        }
+        try {
+            audioEl.muted = true;
+            audioEl.src = SILENT_WAV_DATA_URI;
+            const p = audioEl.play();
+            if (p && typeof p.then === 'function') {
+                p.then(() => {
+                    if (currentAudio !== audioEl) {
+                        audioEl.pause();
+                        audioEl.muted = false;
+                    }
+                    isAudioUnlocked = true;
+                }).catch(() => {
+                    audioEl.muted = false;
+                });
+            } else {
+                audioEl.pause();
+                audioEl.muted = false;
+                isAudioUnlocked = true;
+            }
+        } catch {
+            audioEl.muted = false;
+        }
+    }
+
+    function tryNextAudioSource(sessionId) {
+        if (sessionId !== playbackSessionId || !sharedAudio || currentAudio !== sharedAudio) return;
+        if (activeAudioIdx >= activeAudioUrls.length) {
+            pendingAutoplayRetry = false;
+            setPlayingState(false);
+            setAudioControlsEnabled(false);
+            showAudioErrorWithReport("Impossible de lire l'extrait audio (sources indisponibles).");
+            return;
+        }
+
+        const nextUrl = activeAudioUrls[activeAudioIdx];
+        activeAudioIdx += 1;
+        pendingAutoplayRetry = true;
+        sharedAudio.src = nextUrl;
+        sharedAudio.load();
+        applyPlaybackRate(sharedAudio);
+
+        const playPromise = sharedAudio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+                // Si le flux est encore en cours de chargement, l'événement 'canplay' retentera une fois prêt
+                if (sessionId === playbackSessionId && sharedAudio.paused) {
+                    setPlayingState(false);
+                }
+            });
+        }
+    }
+
+    function renderAudioPlayer(audioUrls) {
+        stopCurrentAudio();
+
+        if (!audioUrls.length) {
+            showAudioErrorWithReport('Aucune source audio disponible pour ce titre.');
+            return;
+        }
+
+        const audioEl = ensureSharedAudio();
+        playbackSessionId += 1;
+        const sessionId = playbackSessionId;
+        activeAudioUrls = audioUrls;
+        activeAudioIdx = 0;
+
+        audioEl.muted = false;
+        try {
+            audioEl.volume = 1.0;
+        } catch {
+            // Ignoré sur les navigateurs où le volume est contrôlé par le matériel
+        }
+        currentAudio = audioEl;
+        setAudioControlsEnabled(true);
+
+        tryNextAudioSource(sessionId);
     }
 
     // --- Notification de mise à jour GitHub (non bloquante) ---
@@ -790,8 +873,14 @@
 
     // --- Contrôles utilisateur ---
     function bindControls() {
+        ensureSharedAudio();
+        document.addEventListener('pointerdown', unlockSharedAudio, { capture: true, passive: true });
+
         if (btnNext) {
-            btnNext.addEventListener('click', startScanner);
+            btnNext.addEventListener('click', () => {
+                unlockSharedAudio();
+                startScanner();
+            });
         }
 
         if (btnRetry) {
@@ -800,6 +889,7 @@
 
         if (btnStartCamera) {
             btnStartCamera.addEventListener('click', () => {
+                unlockSharedAudio();
                 startCamera();
             });
         }
