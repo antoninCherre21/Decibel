@@ -846,7 +846,11 @@
             const scanConfig = {
                 fps: 10,
                 qrbox: (viewfinderWidth, viewfinderHeight) => {
-                    const side = Math.max(120, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.68));
+                    const minEdge = Math.min(viewfinderWidth || 0, viewfinderHeight || 0);
+                    if (minEdge < 80) {
+                        return { width: 200, height: 200 };
+                    }
+                    const side = Math.max(50, Math.min(minEdge - 12, Math.floor(minEdge * 0.68)));
                     return { width: side, height: side };
                 }
             };

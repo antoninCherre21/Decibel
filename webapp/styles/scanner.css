@@ -262,19 +262,26 @@ body {
 /* Bespoke Apple-grade live viewfinder (#reader via Html5Qrcode) */
 .scanner-reader,
 #reader {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
     background-color: #000000;
     overflow: hidden;
 }
 
 #reader video {
+    position: absolute !important;
+    inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
-    display: block;
+    display: block !important;
+    z-index: 1;
+}
+
+#reader canvas {
+    display: none !important;
 }
 
 #reader #qr-shaded-region {

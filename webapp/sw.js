@@ -1,4 +1,4 @@
-const CACHE_NAME = 'decibel-pwa-cache-v6';
+const CACHE_NAME = 'decibel-pwa-cache-v7';
 const RELATIVE_STATIC_ASSETS = [
   '../index.html',
   'scanner.html',
@@ -50,8 +50,15 @@ self.addEventListener('fetch', event => {
   // Ne pas intercepter les requêtes cross-origin (GitHub API, iTunes CDN, serveur média)
   if (url.origin !== self.location.origin) return;
 
-  // Stratégie Network-First pour la base JSON et les pages HTML afin d'avoir toujours les mises à jour
-  if (url.pathname.endsWith('.json') || request.mode === 'navigate') {
+  // Stratégie Network-First pour HTML, JSON, JS et CSS applicatifs afin d'appliquer immédiatement les mises à jour
+  const isAppCode =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('.json') ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.css') ||
+    (url.pathname.endsWith('.js') && !url.pathname.includes('/vendor/'));
+
+  if (isAppCode) {
     event.respondWith(
       fetch(request)
         .then(response => {
@@ -66,7 +73,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Stratégie Cache-First pour les assets statiques locaux (JS, CSS, icônes)
+  // Stratégie Cache-First pour les assets lourds immuables (vendor, images, polices)
   event.respondWith(
     caches.match(request).then(cached => cached || fetch(request))
   );
