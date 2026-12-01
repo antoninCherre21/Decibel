@@ -491,6 +491,29 @@ body {
     justify-content: center;
     background-color: #070708;
     border: 1px solid var(--border-dark);
+    transform: rotateY(0deg);
+    opacity: 1;
+    visibility: visible;
+    transition:
+        opacity 180ms var(--ease-apple) 160ms,
+        visibility 0s linear 0s;
+}
+
+/* Fix WebKit / iOS Safari 3D backface bleed-through on composited children (spindle, tonearm, badge) */
+.decibel-card.is-revealed .card-face--mystery {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        opacity 160ms var(--ease-apple) 100ms,
+        visibility 0s linear 260ms;
+}
+
+.decibel-card.is-revealed .vinyl-spindle,
+.decibel-card.is-revealed .vinyl-tonearm,
+.decibel-card.is-revealed .card-difficulty-pill {
+    opacity: 0;
+    visibility: hidden;
 }
 
 .vinyl-platter {
@@ -658,7 +681,9 @@ body {
     pointer-events: none;
     transform-origin: 74.55% 12.38%;
     transform: rotate(0deg);
-    transition: transform 650ms var(--ease-apple);
+    transition:
+        transform 650ms var(--ease-apple),
+        opacity 160ms var(--ease-apple);
     filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65));
 }
 
@@ -688,6 +713,21 @@ body {
 .card-face--answer {
     transform: rotateY(180deg);
     background-color: #0d0d0e;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        opacity 160ms var(--ease-apple) 100ms,
+        visibility 0s linear 260ms;
+}
+
+.decibel-card.is-revealed .card-face--answer {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+        opacity 180ms var(--ease-apple) 160ms,
+        visibility 0s linear 0s;
 }
 
 .answer-cover {
