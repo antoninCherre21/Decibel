@@ -29,7 +29,7 @@ Avant de lancer l'imprimante, voici ce que contient votre pack :
 Si vous imprimez à la maison, voici **la recette idéale** qui offre le meilleur compromis entre prix, facilité d'impression, durabilité et confort de jeu :
 
 ### 1️⃣ Papier Photo **MAT double face 180 g/m²**
-* **Passe dans presque toutes les imprimantes :** à 180 g/m², le papier reste assez souple pour le mécanisme recto/verso sans provoquer de bourrage papier.
+* **Passe dans presque toutes les imprimantes :** à 180 g/m², le papier passe sans problème par le **bac arrière** (alimentation droite) de la majorité des imprimantes jet d'encre. *(Attention : sur beaucoup d'imprimantes, le recto-verso automatique est limité au papier ordinaire ≤ 105 g/m² — voir la section réglages ci-dessous pour le recto-verso manuel).*
 * **Rendu net des deux côtés :** grâce au couchage double face, les pochettes d'albums sont éclatantes au recto et le QR code reste parfaitement contrasté au verso.
 * **Zéro transparence :** impossible de deviner la pochette ou l'année à travers la carte quand elle est posée face cachée.
 * **Zéro reflet :** c'est **LE point crucial** pour Décibel. Un papier mat ne renvoie pas la lumière des plafonniers ou des lampes de salon, ce qui permet à la caméra du téléphone de scanner les QR codes **instantanément** en soirée !
@@ -65,43 +65,70 @@ Toutes les imprimantes ne fonctionnent pas avec la même technologie. **Vérifie
 
 ## ✅ 5. Checklist des réglages d'impression indispensables
 
-Avant de cliquer sur « Imprimer », vérifiez **chaque point** de cette liste (que vous imprimiez depuis Adobe Acrobat Reader, Aperçu sur Mac, ou votre navigateur) :
+Avant de cliquer sur « Imprimer », vérifiez **chaque point** de cette liste (que vous imprimiez depuis Adobe Acrobat Reader, Aperçu sur Mac, un lecteur PDF Linux ou votre navigateur) :
 
+- [ ] **Vérification des buses (jet d'encre) :** avant d'imprimer 85 planches, lancez une *vérification des buses* depuis le menu Entretien de votre imprimante sur une feuille ordinaire (et un nettoyage si des traits manquent).
+- [ ] **Bac papier :** chargez toujours le papier photo 180 g/m² dans le **bac arrière** (jamais dans la cassette avant réservée au papier ordinaire), par petits paquets de 5 à 10 feuilles bien à plat.
 - [ ] **Échelle : `Taille réelle` ou `100 %`**  
-  ⚠️ Décochez impérativement « Ajuster à la page » ou « Réduire les pages hors format », sinon les cartes seront plus petites et les marges recto/verso risquent de se décaler.
-- [ ] **Qualité d'impression : `Haute` / `Qualité supérieure`**  
-  Sélectionnez le type de papier **`Papier photo mat`** (sur jet d'encre) ou **`Papier épais / Cartonné`** (sur laser).
-- [ ] **Orientation & Recto-Verso :**
-  * **Cartes Extraits (A4 Portrait) :** activez le recto-verso avec **retournement sur le bord long** (*Long-edge binding*).
-  * **Cartes Chance (A4 Paysage) :** activez le recto-verso avec **retournement sur le bord court** (*Short-edge binding*).
-- [ ] **Si votre imprimante n'a pas de recto-verso automatique (Recto-verso manuel) :**
-  1. Imprimez d'abord uniquement les **pages impaires** (les rectos).
-  2. Remettez la pile dans le bac (faites un repère au crayon sur 1 feuille test pour savoir dans quel sens votre imprimante avale la feuille).
-  3. Imprimez ensuite les **pages paires** (les versos).
+  ⚠️ Décochez impérativement « Ajuster à la page », « Réduire les pages hors format » et **désactivez le mode « Sans bordure »** (*Borderless*), qui agrandit automatiquement l'image de 2 à 3 % et fausse les dimensions des cartes.
+- [ ] **Qualité & Type de papier : `Haute` + `Papier photo mat`**  
+  * Sur jet d'encre : sélectionnez **`Papier photo mat`** (*Matte Photo Paper*) à la fois sur le PC **et** sur l'écran de l'imprimante (si elle vous le demande) pour éviter les erreurs de conflit papier.
+  * *Astuce Linux :* le pilote générique sans pilote (IPP Everywhere) n'affiche souvent que `Stationery / Photographic / Envelope`. Installez le **pilote officiel du constructeur** (ex. `cnijfilter2` pour Canon) pour débloquer le vrai profil `Papier photo mat` et la qualité optimale.
+  * Sur laser : sélectionnez **`Papier épais / Cartonné`**.
+- [ ] **Recto-Verso (attention au grammage !) :**
+  * **Sur papier photo 180 g/m² (jet d'encre) :** la plupart des imprimantes (ex. Canon PIXMA / MegaTank) ne supportent le recto-verso automatique que sur papier ordinaire (≤ 105 g/m²). **Désactivez le recto-verso automatique** et faites du **recto-verso manuel** pour ne pas bourrer ni marquer le papier :
+    1. Imprimez d'abord uniquement les **pages impaires** (les rectos).
+    2. **Laissez sécher 10 à 15 minutes à plat** (sans empiler les feuilles humides) avant de les repasser dans l'imprimante, sinon les rouleaux laisseront des traces d'encre.
+    3. Remettez les feuilles dans le bac arrière (dans le bon sens, vérifié sur votre feuille test) et imprimez les **pages paires** (les versos).
+  * **Si votre imprimante gère officiellement le recto-verso auto sur votre papier :**
+    * **Cartes Extraits (A4 Portrait) :** retournement sur le **bord long** (*Long-edge binding*).
+    * **Cartes Chance (A4 Paysage) :** retournement sur le **bord court** (*Short-edge binding*).
 - [ ] **TOUJOURS faire 1 feuille test en brouillon !**  
-  Avant de lancer les ~84 planches du deck complet sur votre beau papier photo, imprimez **les pages 1 et 2 uniquement** sur une feuille blanche ordinaire 80 g/m² en mode brouillon.  
-  👉 Tenez la feuille face à une fenêtre ou une lampe : les cadres du recto et du verso doivent se superposer proprement et le QR code doit être bien centré. Si le verso est à l'envers, changez simplement l'option *bord long / bord court* !
+  Avant de lancer les ~84 planches du deck complet sur votre beau papier photo, imprimez **les pages 1 et 2 uniquement** sur une feuille blanche ordinaire 80 g/m² (avec un petit repère au crayon « Haut Recto » pour mémoriser le sens de retournement).  
+  👉 Tenez la feuille face à une fenêtre ou une lampe : les cadres du recto et du verso doivent se superposer proprement et le QR code doit être bien centré. Faites ensuite **1 seule feuille test** sur votre papier photo 180 g/m² pour valider les couleurs et l'alignement réel avant de lancer la série.
+- [ ] **Séchage complet avant plastification :** laissez reposer vos planches imprimées **12 à 24 heures à plat** (à l'air libre) avant de les plastifier à chaud. Une encre encore légèrement humide dégage de la vapeur sous la chaleur, ce qui crée un voile laiteux / micro-bulles et empêche la colle du film d'adhérer durablement.
 
 ---
 
 ## ✂️ 6. Découpe, plastification & finitions pro
 
 ### L'équipement utile
-* **Un massicot à lame droite ou une cisaille** (15–30 €) : beaucoup plus rapide et droit qu'une paire de ciseaux pour 500 cartes !
-* **Une plastifieuse A4 à chaud** (20–35 €) si vous optez pour la plastification mate 80 µm.
-* **Un coupe-coins arrondis** *(rayon 3 mm ou 4 mm, ~8–12 €)* : le petit détail qui transforme un jeu maison en jeu du commerce, tout en empêchant les coins de s'corner ou de piquer les doigts.
+* **Un massicot à lame droite ou une cisaille** (15–30 €) : indispensable pour couper droit et rapidement 500 cartes (évitez les ciseaux, qui écrasent la tranche du plastique et font des bords irréguliers).
+* **Une plastifieuse A4 à chaud** (20–35 €) réglable (80–125 µm) avec des pochettes **mates 80 µm**.
+* **Un coupe-coins arrondis** *(rayon 3 mm ou 4 mm, ~8–12 €)* : le petit détail qui transforme un jeu maison en jeu du commerce, tout en évitant que les coins ne piquent les doigts ou ne s'accrochent.
+* **2 ou 3 gros livres lourds** (dictionnaires, BD cartonnées…) pour aplatir les cartes dès la sortie de la plastifieuse.
 
-### L'ordre magique pour une plastification qui ne se décolle JAMAIS
+### Choisir votre méthode de plastification (2 écoles)
 
-> ⚠️ **Erreur classique à éviter :** ne plastifiez pas la grande feuille A4 entière avant de la découper ! Si vous coupez à ras de la carte après plastification, le plastique n'est plus soudé sur les bords et finit par se décoller au bout de quelques parties.
+> 🧪 **Conseil d'or :** avant de traiter vos 84 planches, **testez sur 1 seule planche** (par exemple 3 cartes en Méthode A et 3 cartes en Méthode B) pour voir quel rendu et quel confort vous préférez !
 
-**La bonne méthode :**
-1. **Découpez d'abord vos cartes** sur la feuille imprimée en vous guidant avec les **traits de coupe gris situés sur le verso** (côté QR code).
-2. *(Optionnel)* Arrondissez les coins des cartes en papier.
-3. **Glissez 6 cartes espacées d'au moins 5–6 mm** les unes des autres à l'intérieur d'une pochette de plastification **mate 80 µm** A4.
-4. **Passez la pochette dans la plastifieuse** bien chaude.
-5. **Découpez autour de chaque carte en laissant environ 2 mm de bord transparent soudé** tout autour.
-6. **Arrondissez les coins du bord plastifié** avec votre coupe-coins (rayon 3–4 mm) pour un toucher tout doux !
+#### 🥇 Méthode A — « Bord soudé étanche » *(Recommandée : durée de vie maximale)*
+Le film plastique est soudé sur lui-même tout autour de la carte : **impossible à décoller**, 100 % étanche aux verres renversés.
+1. **Découpez d'abord vos cartes papier** au massicot, en vous guidant sur les **traits de coupe gris situés sur le verso** (côté QR code).
+2. *(Optionnel mais plus esthétique)* **Arrondissez les coins des cartes en papier** : une fois plastifiées, le bord transparent suivra joliment la courbe du coin au lieu de laisser un coin papier pointu à l'intérieur.
+3. **Disposez les 6 cartes dans une pochette A4 mate 80 µm** en laissant **au moins 5 à 6 mm d'espace** entre chaque carte et les bords.  
+   *Astuce anti-glisse :* posez la pochette bien à plat sur la table, glissez-la sur une feuille cartonnée ou un sous-main rigide jusqu'à l'entrée de la plastifieuse pour éviter que les cartes ne bougent avant d'entrer dans les rouleaux.
+4. **Passez la pochette dans la plastifieuse bien chaude** (toujours le **bord fermé/soudé en premier** !).
+5. **Redécoupez autour de chaque carte** au massicot en laissant **2 à 3 mm de bord transparent soudé** tout autour.
+6. **Arrondissez les coins du plastique** avec votre coupe-coins (rayon 3–4 mm).
+
+#### ⚡ Méthode B — « Plastifier la feuille A4 entière puis couper à ras » *(Plus rapide, rendu sans bord transparent)*
+Beaucoup plus rapide (une seule passe de découpe) et donne un aspect **« vraie carte du commerce » sans bordure transparente**.  
+⚠️ **Le risque :** comme vous coupez le bord soudé, le film ne tient plus que par sa colle sur la surface du papier ; mal chauffé ou manipulé souvent, il peut finir par se décoller (délaminer) par les coins.
+
+Si vous choisissez cette méthode, appliquez impérativement ces **4 règles anti-délaminage** :
+1. **Laissez sécher l'encre 24 h** avant de plastifier (sinon la colle accroche mal sur le couchage photo mat).
+2. **Passez la feuille A4 entière 2 fois** dans la plastifieuse bien chaude (attendez bien le voyant vert + 2 minutes de préchauffage, voire utilisez le réglage 100–125 µm si votre machine chauffe peu).
+3. **Découpez au massicot bien affûté** (côté verso face à vous, une seule feuille à la fois) puis **arrondissez les coins**.
+4. **Rescellez les bords après découpe :** repassez vos cartes découpées **une dernière fois dans la plastifieuse** (glissées dans une feuille A4 pliée en deux faisant office de pochette de transport) puis placez-les **immédiatement sous des livres lourds** pendant 10–15 minutes jusqu'à refroidissement complet.
+
+### 💡 Les 6 astuces pro qui changent tout
+* **Toujours le bord soudé en premier :** n'insérez **jamais** une pochette de plastification par son côté ouvert, sinon elle risque de s'enrouler autour des rouleaux chauffants (bourrage irréversible).
+* **Aplatir à la sortie à chaud :** dès qu'une feuille ou une carte sort brûlante de la plastifieuse, posez-la **immédiatement à plat sous une pile de gros livres lourds** pendant 1–2 minutes. Elle refroidira parfaitement droite, sans jamais gondoler.
+* **Couper côté verso (QR code) :** c'est le verso qui porte les traits de coupe gris et la rogne de 1 mm prévue pour absorber les petits décalages d'impression.
+* **Ne couper qu'une feuille plastifiée à la fois :** couper plusieurs feuilles plastifiées en pile fait glisser les couches et donne des cartes de travers.
+* **Bien utiliser le coupe-coins :** faites un test sur une chute plastifiée. Calez bien les deux côtés de la carte au fond de l'équerre et appuyez **d'un coup sec et franc** sur une table dure (appuyer mollement « mâche » le plastique).
+* **Travailler par lots de 5 à 10 planches :** c'est beaucoup plus agréable et ça évite les erreurs de fatigue ou de surchauffe de la plastifieuse (laissez-la reposer 5 minutes toutes les 15–20 pochettes).
 
 ### 💰 Estimation du budget maison (pour un deck complet de 500 cartes)
 
