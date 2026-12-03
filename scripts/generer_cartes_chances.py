@@ -1,161 +1,400 @@
 from PIL import Image, ImageDraw, ImageFont
 import os
-import textwrap
+import re
 from utils import get_mode_arg, get_paths, load_json, safe_resolve_within
+
+# --- Palette & Design System Décibel (Cartes Chance V3 — Bord Perdu & Zoom Print) ---
+BG_COLOR = (251, 251, 249)      # Blanc cassé éditorial (#FBFBF9)
+INK_DARK = (18, 22, 45)         # Bleu nuit Décibel (#12162D)
+INK_MUTED = (90, 98, 122)       # Gris-ardoise pour la phrase d'accroche
+INK_FOOTER = (145, 153, 173)    # Gris discret pour le pied de carte
 
 TYPE_STYLES = {
     "bonus": {
         "label": "BONUS",
-        "color": (39, 174, 96),     # Vert Décibel (#27AE60)
+        "color": (39, 174, 96),     # Vert Émeraude Décibel (#27AE60)
     },
     "malus": {
         "label": "MALUS",
-        "color": (230, 126, 34),    # Orange Décibel (#E67E22)
+        "color": (231, 76, 60),     # Rouge Corail Décibel (#E74C3C)
     },
     "interaction": {
         "label": "INTERACTION",
-        "color": (155, 89, 182),    # Violet Décibel (#9B59B6)
+        "color": (155, 89, 182),    # Violet Améthyste Décibel (#9B59B6)
     },
 }
 DEFAULT_TYPE_STYLE = {
     "label": "CHANCE",
-    "color": (18, 22, 45),          # Bleu Décibel
+    "color": INK_DARK,
 }
 
 
-def get_fonts(base_path):
-    font_path_title = os.path.join(base_path, "fonts", "COOPBL.TTF")
-    font_path_desc = os.path.join(base_path, "fonts", "KeeponTruckin.ttf")
-    
-    try:
-        title_font = ImageFont.truetype(font_path_title, size=62)
-    except IOError:
-        title_font = ImageFont.load_default(size=48)
-        
-    try:
-        # On utilise une taille plus petite pour la description
-        desc_font = ImageFont.truetype(font_path_title, size=36)
-    except IOError:
-        desc_font = ImageFont.load_default(size=28)
+def blend_color(color, bg, alpha):
+    return tuple(int(round(c * alpha + b * (1 - alpha))) for c, b in zip(color, bg))
 
-    try:
-        badge_font = ImageFont.truetype(font_path_title, size=28)
-    except IOError:
-        badge_font = ImageFont.load_default(size=24)
-        
-    return title_font, desc_font, badge_font
 
-def draw_text_centered(draw, text, font, y_pos, image_width, fill="black"):
+def load_font(fonts_dir, filename, size, fallback_file="COOPBL.TTF"):
+    path = os.path.join(fonts_dir, filename)
+    if os.path.exists(path):
+        try:
+            return ImageFont.truetype(path, size=size)
+        except IOError:
+            pass
+    fallback_path = os.path.join(fonts_dir, fallback_file)
+    if os.path.exists(fallback_path):
+        try:
+            return ImageFont.truetype(fallback_path, size=size)
+        except IOError:
+            pass
+    return ImageFont.load_default(size=size)
+
+
+def get_fitted_title_font(draw, text, fonts_dir, base_size, max_width, min_size=46):
+    size = base_size
+    while size >= min_size:
+        font = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", size)
+        bbox = draw.textbbox((0, 0), text, font=font)
+        if (bbox[2] - bbox[0]) <= max_width:
+            return font
+        size -= 2
+    return load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", min_size)
+
+
+def prepare_icon(logo_path, max_size):
+    """Rend le fond blanc transparent avec antialiasing doux et recadre automatiquement l'icône."""
+    img = Image.open(logo_path).convert("RGBA")
+    pixels = img.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = pixels[x, y]
+            dist = max(255 - r, 255 - g, 255 - b)
+            if dist <= 12:
+                pixels[x, y] = (r, g, b, 0)
+            elif dist < 42:
+                new_a = int((dist - 12) / 30.0 * a)
+                pixels[x, y] = (r, g, b, new_a)
+
+    bbox = img.getbbox()
+    if bbox:
+        img = img.crop(bbox)
+
+    img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+    return img
+
+
+def normalize_french_punctuation(text):
+    """Remplace les espaces avant ? ! : ; par une espace fine insécable pour éviter les ponctuations orphelines."""
+    return re.sub(r"\s+([?!:;])", "\u202f\\1", text)
+
+
+def split_hook_and_rule(desc):
+    cleaned = normalize_french_punctuation(desc.strip())
+    m = re.match(r"^(.+?[\?\!…\.])\s+(.+)$", cleaned)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return "", cleaned
+
+
+def draw_spaced_text_centered(draw, text, font, cx, y, fill, tracking=4):
+    chars = list(text)
+    widths = [
+        draw.textbbox((0, 0), ch, font=font)[2] - draw.textbbox((0, 0), ch, font=font)[0]
+        for ch in chars
+    ]
+    total_w = sum(widths) + tracking * max(0, len(chars) - 1)
+    x = cx - total_w / 2
+    for ch, w in zip(chars, widths):
+        draw.text((x, y), ch, font=font, fill=fill)
+        x += w + tracking
+
+
+def measure_text_width(draw, text, font):
     bbox = draw.textbbox((0, 0), text, font=font)
-    text_w = bbox[2] - bbox[0]
-    x_pos = (image_width - text_w) / 2
-    draw.text((x_pos, y_pos), text, font=font, fill=fill)
+    return bbox[2] - bbox[0]
 
-def draw_type_badge(draw, label, badge_font, y_pos, image_width, bg_color):
-    bbox = draw.textbbox((0, 0), label, font=badge_font)
-    text_w = bbox[2] - bbox[0]
-    text_h = bbox[3] - bbox[1]
-    pad_x = 34
-    pad_y = 14
-    pill_w = text_w + pad_x * 2
-    pill_h = text_h + pad_y * 2
-    x0 = (image_width - pill_w) / 2
-    y0 = y_pos
+
+def wrap_text_balanced(draw, text, font, max_width):
+    """Découpe le texte en lignes équilibrées (style CSS text-wrap: balance) pour éviter tout mot orphelin."""
+    words = text.split(" ")
+    n = len(words)
+    if n <= 1:
+        return text
+
+    def line_width(i, j):
+        return measure_text_width(draw, " ".join(words[i:j]), font)
+
+    # 1. Nombre minimal de lignes nécessaires
+    min_lines = 1
+    cur = ""
+    for w in words:
+        test = f"{cur} {w}".strip()
+        if measure_text_width(draw, test, font) <= max_width or not cur:
+            cur = test
+        else:
+            min_lines += 1
+            cur = w
+
+    if min_lines == 1:
+        return text
+
+    # 2. Répartition optimale pour homogénéiser la largeur des lignes sans mot orphelin
+    total_w = line_width(0, n)
+    target_w = total_w / min_lines
+
+    INF = float("inf")
+    dp = [[(INF, -1)] * (n + 1) for _ in range(min_lines + 1)]
+    dp[0][0] = (0.0, -1)
+
+    for k in range(1, min_lines + 1):
+        for j in range(k, n + 1):
+            best_cost = INF
+            best_i = -1
+            for i in range(k - 1, j):
+                prev_cost = dp[k - 1][i][0]
+                if prev_cost == INF:
+                    continue
+                lw = line_width(i, j)
+                if lw > max_width and (j - i) > 1:
+                    continue
+                orphan_penalty = 200000.0 if (j - i == 1 and n >= 3) else 0.0
+                diff = lw - target_w
+                cost = prev_cost + (diff * diff) + orphan_penalty
+                if cost < best_cost:
+                    best_cost = cost
+                    best_i = i
+            dp[k][j] = (best_cost, best_i)
+
+    if dp[min_lines][n][0] == INF:
+        lines, cur = [], ""
+        for w in words:
+            test = f"{cur} {w}".strip()
+            if measure_text_width(draw, test, font) <= max_width or not cur:
+                cur = test
+            else:
+                lines.append(cur)
+                cur = w
+        if cur:
+            lines.append(cur)
+        return "\n".join(lines)
+
+    lines = []
+    idx = n
+    for k in range(min_lines, 0, -1):
+        prev_idx = dp[k][idx][1]
+        lines.append(" ".join(words[prev_idx:idx]))
+        idx = prev_idx
+    lines.reverse()
+    return "\n".join(lines)
+
+
+def fit_description_fonts(draw, hook, rule, fonts_dir, max_text_w, max_box_h, scale):
+    """Choisit les tailles optimales (~9,6 pt règle / ~8,2 pt accroche à 300 DPI) et ajuste si texte long."""
+    S = scale
+    candidates = [
+        (34, 40, 10, 12, 22),   # Optimal : ~8.2pt accroche / ~9.6pt règle
+        (32, 38, 9, 11, 20),
+        (30, 36, 9, 10, 18),
+        (28, 34, 8, 10, 16),
+    ]
+    for hook_sz, rule_sz, h_sp, r_sp, gap in candidates:
+        hook_font = load_font(fonts_dir, "PlusJakartaSans-Italic.ttf", hook_sz * S)
+        rule_font = load_font(fonts_dir, "PlusJakartaSans-SemiBold.ttf", rule_sz * S)
+
+        hook_wrapped = wrap_text_balanced(draw, hook, hook_font, max_text_w) if hook else ""
+        rule_wrapped = wrap_text_balanced(draw, rule, rule_font, max_text_w)
+
+        hook_h = 0
+        if hook_wrapped:
+            hb = draw.multiline_textbbox((0, 0), hook_wrapped, font=hook_font, align="center", spacing=h_sp * S)
+            hook_h = hb[3] - hb[1]
+
+        rb = draw.multiline_textbbox((0, 0), rule_wrapped, font=rule_font, align="center", spacing=r_sp * S)
+        rule_h = rb[3] - rb[1]
+
+        total_h = hook_h + (gap * S if hook_wrapped else 0) + rule_h
+        if total_h <= max_box_h:
+            return hook_font, rule_font, hook_wrapped, rule_wrapped, hook_h, rule_h, h_sp * S, r_sp * S, (gap * S if hook_wrapped else 0)
+
+    return hook_font, rule_font, hook_wrapped, rule_wrapped, hook_h, rule_h, h_sp * S, r_sp * S, (gap * S if hook_wrapped else 0)
+
+
+def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, scale=2):
+    """Génère le verso V3 (bandeau supérieur plein bord perdu, éléments agrandis, supersampling x2)."""
+    W = card_w * scale
+    H = card_h * scale
+    S = scale
+
+    cid = card["id"]
+    titre = card["titre"]
+    desc = card["description"]
+    logo_file = card.get("logo", "")
+    card_type = str(card.get("type", "")).strip().lower()
+    style = TYPE_STYLES.get(card_type, DEFAULT_TYPE_STYLE)
+    accent = style["color"]
+    label = style["label"]
+
+    img = Image.new("RGB", (W, H), BG_COLOR)
+    draw = ImageDraw.Draw(img)
+
+    # Polices zoomées pour un confort maximal en jeu sur table (format 68×92,5 mm)
+    badge_font = load_font(fonts_dir, "PlusJakartaSans-Bold.ttf", 29 * S)
+    title_font = get_fitted_title_font(draw, titre, fonts_dir, 68 * S, max_width=708 * S, min_size=48 * S)
+    footer_font = load_font(fonts_dir, "PlusJakartaSans-Bold.ttf", 22 * S)
+
+    # 1. Bandeau supérieur plein bord perdu (zéro cadre latéral -> tolérance maximale à la découpe)
+    draw.rectangle([0, 0, W, 38 * S], fill=accent)
+
+    # 2. Pastille de catégorie (BONUS / MALUS / INTERACTION)
+    pill_w = (348 if label == "INTERACTION" else 274) * S
+    pill_h = 54 * S
+    px0 = (W - pill_w) / 2
+    py0 = 66 * S
     draw.rounded_rectangle(
-        [x0, y0, x0 + pill_w, y0 + pill_h],
+        [px0, py0, px0 + pill_w, py0 + pill_h],
         radius=pill_h / 2,
-        fill=bg_color,
+        fill=accent,
     )
-    text_x = (image_width - text_w) / 2
-    text_y = y0 + (pill_h - text_h) / 2 - bbox[1]
-    draw.text((text_x, text_y), label, font=badge_font, fill="white")
+    bbox_b = draw.textbbox((0, 0), label, font=badge_font)
+    bh = bbox_b[3] - bbox_b[1]
+    draw_spaced_text_centered(
+        draw,
+        label,
+        badge_font,
+        W / 2,
+        py0 + (pill_h - bh) / 2 - bbox_b[1],
+        "white",
+        tracking=4 * S,
+    )
+
+    # 3. Titre agrandi + barre d'accent centrée
+    title_y = 136 * S
+    bbox_t = draw.textbbox((0, 0), titre, font=title_font)
+    tw = bbox_t[2] - bbox_t[0]
+    draw.text(((W - tw) / 2, title_y), titre, font=title_font, fill=INK_DARK)
+
+    bar_w, bar_h = 84 * S, 7 * S
+    bar_y = title_y + bbox_t[3] + 18 * S
+    draw.rounded_rectangle(
+        [(W - bar_w) / 2, bar_y, (W + bar_w) / 2, bar_y + bar_h],
+        radius=4 * S,
+        fill=accent,
+    )
+
+    # 4. Médaillon circulaire pastel agrandi + icône auto-recadrée
+    cx, cy = W // 2, 446 * S
+    r_outer = 194 * S
+    r_groove = 172 * S
+    draw.ellipse(
+        [cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer],
+        fill=blend_color(accent, BG_COLOR, 0.085),
+        outline=blend_color(accent, BG_COLOR, 0.25),
+        width=3 * S,
+    )
+    draw.ellipse(
+        [cx - r_groove, cy - r_groove, cx + r_groove, cy + r_groove],
+        outline=blend_color(accent, BG_COLOR, 0.12),
+        width=2 * S,
+    )
+
+    if logo_file:
+        logo_path = safe_resolve_within(logos_dir, logo_file)
+        if logo_path and os.path.exists(logo_path):
+            try:
+                icon = prepare_icon(logo_path, max_size=278 * S)
+                ix = cx - icon.width // 2
+                iy = cy - icon.height // 2
+                img.paste(icon, (ix, iy), icon)
+            except Exception as e:
+                print(f"Erreur avec le logo {logo_file}: {e}")
+        else:
+            print(f"Attention: logo {logo_file} introuvable.")
+
+    # 5. Cartouche règle élargi et agrandi (profite de la suppression du cadre latéral)
+    box_x0, box_y0, box_x1, box_y1 = 44 * S, 668 * S, W - 44 * S, 1006 * S
+    draw.rounded_rectangle(
+        [box_x0, box_y0, box_x1, box_y1],
+        radius=26 * S,
+        fill=blend_color(accent, BG_COLOR, 0.07),
+        outline=blend_color(accent, BG_COLOR, 0.19),
+        width=2 * S,
+    )
+
+    hook, rule = split_hook_and_rule(desc)
+    max_text_w = (box_x1 - box_x0) - 52 * S
+    max_box_h = (box_y1 - box_y0) - 44 * S
+
+    hook_font, rule_font, hook_wrapped, rule_wrapped, hook_h, rule_h, h_sp, r_sp, gap = fit_description_fonts(
+        draw, hook, rule, fonts_dir, max_text_w, max_box_h, S
+    )
+
+    total_text_h = hook_h + gap + rule_h
+    start_y = box_y0 + ((box_y1 - box_y0) - total_text_h) / 2
+
+    if hook_wrapped:
+        draw.multiline_text(
+            (W / 2, start_y),
+            hook_wrapped,
+            font=hook_font,
+            fill=INK_MUTED,
+            anchor="ma",
+            align="center",
+            spacing=h_sp,
+        )
+        start_y += hook_h + gap
+
+    draw.multiline_text(
+        (W / 2, start_y),
+        rule_wrapped,
+        font=rule_font,
+        fill=INK_DARK,
+        anchor="ma",
+        align="center",
+        spacing=r_sp,
+    )
+
+    # 6. Pied de carte éditorial discret
+    footer_text = f"DÉCIBEL  •  {cid:02d}"
+    draw_spaced_text_centered(draw, footer_text, footer_font, W / 2, 1026 * S, INK_FOOTER, tracking=3 * S)
+
+    if scale > 1:
+        img = img.resize((card_w, card_h), Image.Resampling.LANCZOS)
+    return img
+
 
 def generate_versos(paths, default_copies=2):
     db_path = paths["db_chances"]
     cartes_dir = paths["cartes_chances"]
     logos_dir = os.path.join(paths["img"], "logos_cartesChances")
-    
+    fonts_dir = os.path.join(paths["base"], "fonts")
+
     os.makedirs(cartes_dir, exist_ok=True)
     cards_data = load_json(db_path, default=[])
-    
+
     if not cards_data:
         print(f"Aucune donnée dans {db_path}.")
         return []
-        
-    title_font, desc_font, badge_font = get_fonts(paths["base"])
-    CARD_W = 803
-    CARD_H = 1092
-    generated_files = []
-    
-    print("-> Génération des versos des Cartes Chances...")
+
+    generated_entries = []
+    print("-> Génération des versos des Cartes Chances (V3 bord perdu & zoom print)...")
     for card in cards_data:
         cid = card["id"]
-        titre = card["titre"]
-        desc = card["description"]
-        logo_file = card.get("logo", "")
-        card_type = str(card.get("type", "")).strip().lower()
         copies = int(card.get("exemplaires", default_copies))
-        style = TYPE_STYLES.get(card_type, DEFAULT_TYPE_STYLE)
-        accent_color = style["color"]
-        
-        # Création de l'image (fond blanc)
-        img = Image.new("RGB", (CARD_W, CARD_H), "white")
-        draw = ImageDraw.Draw(img)
+        card_type = str(card.get("type", "")).strip().lower()
+        accent = TYPE_STYLES.get(card_type, DEFAULT_TYPE_STYLE)["color"]
 
-        # Cadre coloré selon le type de carte (lecture instantanée)
-        border_margin = 28
-        draw.rounded_rectangle(
-            [border_margin, border_margin, CARD_W - border_margin, CARD_H - border_margin],
-            radius=36,
-            outline=accent_color,
-            width=12,
-        )
+        img = render_chance_verso(card, fonts_dir, logos_dir)
 
-        # Pastille de catégorie (BONUS / MALUS / INTERACTION)
-        draw_type_badge(draw, style["label"], badge_font, 66, CARD_W, accent_color)
-        
-        # Titre (en haut, sous la pastille)
-        draw_text_centered(draw, titre, title_font, 146, CARD_W, fill=(18, 22, 45)) # Bleu Décibel
-        
-        # Logo (au centre)
-        if logo_file:
-            logo_path = safe_resolve_within(logos_dir, logo_file)
-            if logo_path and os.path.exists(logo_path):
-                try:
-                    logo_img = Image.open(logo_path).convert("RGBA")
-                    # Redimensionner le logo (max 380x380)
-                    logo_img.thumbnail((380, 380), Image.Resampling.LANCZOS)
-                    lx = (CARD_W - logo_img.width) // 2
-                    ly = (CARD_H - logo_img.height) // 2 - 40
-                    img.paste(logo_img, (lx, ly), logo_img)
-                except Exception as e:
-                    print(f"Erreur avec le logo {logo_file}: {e}")
-            else:
-                print(f"Attention: logo {logo_file} introuvable.")
-                
-        # Description (en bas, multiligne)
-        margin = 84
-        max_width = CARD_W - (margin * 2)
-        chars_per_line = int(max_width / 20)
-        wrapped_text = textwrap.fill(desc, width=chars_per_line)
-        
-        bbox = draw.multiline_textbbox((0, 0), wrapped_text, font=desc_font, align="center")
-        text_h = bbox[3] - bbox[1]
-        y_pos = CARD_H - 130 - text_h
-        
-        draw.multiline_text((CARD_W/2, y_pos), wrapped_text, font=desc_font, fill="black", anchor="ma", align="center")
-        
-        # Sauvegarde
         out_filename = f"verso_chance_{cid:03d}.png"
         out_path = os.path.join(cartes_dir, out_filename)
         img.save(out_path)
-        
-        # Ajouter à la liste selon le nombre d'exemplaires défini sur la carte
+
         for _ in range(max(0, copies)):
-            generated_files.append(out_path)
-            
-    print(f"✅ {len(cards_data)} cartes chances uniques générées ({len(generated_files)} cartes totales dans le paquet).")
-    return generated_files
+            generated_entries.append((out_path, accent))
+
+    print(f"✅ {len(cards_data)} cartes chances uniques générées ({len(generated_entries)} cartes totales dans le paquet).")
+    return generated_entries
+
 
 def draw_crop_marks(draw, x_positions, y_positions, width, height, margin_x, margin_y):
     """Dessine des traits de coupe en croix dans les marges."""
@@ -167,106 +406,129 @@ def draw_crop_marks(draw, x_positions, y_positions, width, height, margin_x, mar
         draw.line([(0, y), (margin_x - 20, y)], fill=color, width=2)
         draw.line([(width, y), (width - margin_x + 20, y)], fill=color, width=2)
 
-def generate_planches(paths, verso_paths):
-    if not verso_paths:
+
+def generate_planches(paths, verso_entries):
+    if not verso_entries:
         return
-        
+
     planches_dir = paths["planches_chances"]
     os.makedirs(planches_dir, exist_ok=True)
-    
-    A4_WIDTH = 3508  # Format Paysage
+
+    A4_WIDTH = 3508  # Format Paysage 300 DPI
     A4_HEIGHT = 2480
     CARD_W = 803
     CARD_H = 1092
     CARDS_PER_ROW = 4
     CARDS_PER_COL = 2
     CARDS_PER_PAGE = CARDS_PER_ROW * CARDS_PER_COL
-    
+
     DPI = 300
     MM_TO_PX = DPI / 25.4
     SPACING = int(5 * MM_TO_PX)
     BLEED = int(1 * MM_TO_PX)
     BORDER_OUT = int(3 * MM_TO_PX)
-    
+
     TOTAL_W = (CARDS_PER_ROW * CARD_W) + (CARDS_PER_ROW - 1) * SPACING
     TOTAL_H = (CARDS_PER_COL * CARD_H) + (CARDS_PER_COL - 1) * SPACING
     MARGIN_X = (A4_WIDTH - TOTAL_W) // 2
     MARGIN_Y = (A4_HEIGHT - TOTAL_H) // 2
-    
+
     # Chargement du recto commun
     recto_path = os.path.join(paths["img"], "recto_carteChance.png")
     if not os.path.exists(recto_path):
         print(f"Erreur : Recto introuvable à {recto_path}")
         return
-        
+
     recto_img_orig = Image.open(recto_path).convert("RGB")
-    recto_img = recto_img_orig.resize((CARD_W, CARD_H))
-    
+    recto_img = recto_img_orig.resize((CARD_W, CARD_H), Image.Resampling.LANCZOS)
+
     # Couleur de fond pour le bleed du recto (échantillonnée)
-    bg_color = recto_img_orig.getpixel((10, 10))
-    
+    bg_color_recto = recto_img_orig.getpixel((10, 10))
+
     print("-> Génération des planches...")
     planche_counter = 1
-    
-    for i in range(0, len(verso_paths), CARDS_PER_PAGE):
-        chunk = verso_paths[i:i + CARDS_PER_PAGE]
+
+    for i in range(0, len(verso_entries), CARDS_PER_PAGE):
+        chunk = verso_entries[i:i + CARDS_PER_PAGE]
         planche_name = f"planche_chances_{planche_counter:03d}.pdf"
-        
+
         # --- PAGE RECTO ---
         page_recto = Image.new("RGB", (A4_WIDTH, A4_HEIGHT), "white")
         draw_r = ImageDraw.Draw(page_recto)
-        
+
         for pos in range(len(chunk)):
             col = pos % CARDS_PER_ROW
             row = pos // CARDS_PER_ROW
             x = MARGIN_X + col * (CARD_W + SPACING)
             y = MARGIN_Y + row * (CARD_H + SPACING)
-            
-            # Bordure de sécurité (bleed)
-            draw_r.rectangle([x - BORDER_OUT, y - BORDER_OUT, x + CARD_W + BORDER_OUT, y + CARD_H + BORDER_OUT], fill=bg_color)
+
+            draw_r.rectangle(
+                [x - BORDER_OUT, y - BORDER_OUT, x + CARD_W + BORDER_OUT, y + CARD_H + BORDER_OUT],
+                fill=bg_color_recto,
+            )
             page_recto.paste(recto_img, (x, y))
-            
+
         # --- PAGE VERSO ---
         page_verso = Image.new("RGB", (A4_WIDTH, A4_HEIGHT), "white")
         draw_v = ImageDraw.Draw(page_verso)
-        
+
         x_cuts = []
         y_cuts = []
-        
-        for pos, v_path in enumerate(chunk):
-            v_img = Image.open(v_path).resize((CARD_W, CARD_H))
-            
+
+        for pos, (v_path, accent_color) in enumerate(chunk):
+            v_img = Image.open(v_path).resize((CARD_W, CARD_H), Image.Resampling.LANCZOS)
+
             # Miroir horizontal pour l'alignement recto/verso
             col_recto = pos % CARDS_PER_ROW
             row_recto = pos // CARDS_PER_ROW
             col_verso = (CARDS_PER_ROW - 1) - col_recto
-            
+
             x = MARGIN_X + col_verso * (CARD_W + SPACING)
             y = MARGIN_Y + row_recto * (CARD_H + SPACING)
+
+            # Fond perdu (bleed verso) : blanc cassé partout + prolongation du bandeau coloré en haut !
+            draw_v.rectangle(
+                [x - BORDER_OUT, y - BORDER_OUT, x + CARD_W + BORDER_OUT, y + CARD_H + BORDER_OUT],
+                fill=BG_COLOR,
+            )
+            draw_v.rectangle(
+                [x - BORDER_OUT, y - BORDER_OUT, x + CARD_W + BORDER_OUT, y + 38],
+                fill=accent_color,
+            )
             page_verso.paste(v_img, (x, y))
-            
+
             if row_recto == 0:
                 x_cuts.extend([x + BLEED, x + CARD_W - BLEED])
             if col_verso == 0:
                 y_cuts.extend([y + BLEED, y + CARD_H - BLEED])
-                
-        draw_crop_marks(draw_v, sorted(list(set(x_cuts))), sorted(list(set(y_cuts))), A4_WIDTH, A4_HEIGHT, MARGIN_X, MARGIN_Y)
-        
+
+        draw_crop_marks(
+            draw_v,
+            sorted(list(set(x_cuts))),
+            sorted(list(set(y_cuts))),
+            A4_WIDTH,
+            A4_HEIGHT,
+            MARGIN_X,
+            MARGIN_Y,
+        )
+
         output_pdf = os.path.join(planches_dir, planche_name)
         page_recto.save(output_pdf, save_all=True, append_images=[page_verso], resolution=300)
-        
+
         print(f"  ✅ Planche {planche_counter} générée ({len(chunk)} cartes) -> {planche_name}")
         planche_counter += 1
+
 
 def main():
     mode = get_mode_arg()
     paths = get_paths(mode)
-    
+
     DEFAULT_COPIES = 2
-    verso_paths = generate_versos(paths, default_copies=DEFAULT_COPIES)
-    generate_planches(paths, verso_paths)
-    
+    verso_entries = generate_versos(paths, default_copies=DEFAULT_COPIES)
+    generate_planches(paths, verso_entries)
+
     print("\n🎉 Terminé ! Les planches de cartes chances sont prêtes.")
+
 
 if __name__ == "__main__":
     main()

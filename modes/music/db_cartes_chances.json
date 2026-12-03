@@ -13,7 +13,7 @@
         "type": "bonus",
         "exemplaires": 2,
         "description": "Un doute sur l'année de l'Extrait ? Demandez au DJ de vous révéler la décennie !",
-        "logo": "2_indice_décennie.png"
+        "logo": "2_indice_decennie.png"
     },
     {
         "id": 3,
@@ -29,15 +29,15 @@
         "type": "bonus",
         "exemplaires": 2,
         "description": "Vous vous sentez chanceux ? Jouez un Extrait au hasard depuis la défausse !",
-        "logo": ""
+        "logo": "4_recyclage.png"
     },
     {
         "id": 5,
         "titre": "Le Pari",
         "type": "interaction",
         "exemplaires": 2,
-        "description": "Sûr de vous ? Pariez sur la réussite ou l'échec d'une équipe adverse : si vous gagnez, jouez un tour bonus !",
-        "logo": ""
+        "description": "Sûr de vous ? Pariez avant la révélation sur la réussite ou l'échec d'une équipe adverse : si vous gagnez, jouez un tour bonus !",
+        "logo": "5_le_pari.png"
     },
     {
         "id": 6,
@@ -45,7 +45,7 @@
         "type": "bonus",
         "exemplaires": 2,
         "description": "Sur une bonne lancée ? Votre équipe joue immédiatement un second tour !",
-        "logo": ""
+        "logo": "6_combo.png"
     },
     {
         "id": 7,
@@ -53,7 +53,7 @@
         "type": "bonus",
         "exemplaires": 2,
         "description": "Vous connaissez ce son par cœur ? Donnez l'artiste et le titre exacts pour valider l'Extrait sur votre frise !",
-        "logo": ""
+        "logo": "7_joker_bonus.png"
     },
     {
         "id": 8,
@@ -61,7 +61,7 @@
         "type": "interaction",
         "exemplaires": 3,
         "description": "Prêt à parer le coup ? Posez cette carte devant vous : elle annule le prochain malus qui vous cible !",
-        "logo": ""
+        "logo": "8_bouclier.png"
     },
     {
         "id": 9,
@@ -69,7 +69,7 @@
         "type": "interaction",
         "exemplaires": 2,
         "description": "Une équipe adverse se trompe ? Intervenez et placez l'Extrait au bon endroit pour le voler !",
-        "logo": ""
+        "logo": "9_le_jeton.png"
     },
     {
         "id": 10,
@@ -77,7 +77,7 @@
         "type": "bonus",
         "exemplaires": 2,
         "description": "L'Extrait vous fait hésiter ? Désignez deux emplacements possibles sur votre frise pour tenter de le valider !",
-        "logo": ""
+        "logo": "10_double_chance.png"
     },
     {
         "id": 11,
@@ -85,7 +85,7 @@
         "type": "malus",
         "exemplaires": 2,
         "description": "Envie de corser le jeu ? Imposez le genre musical du prochain Extrait d'une équipe adverse !",
-        "logo": ""
+        "logo": "11_sabotage.png"
     },
     {
         "id": 12,
@@ -93,15 +93,15 @@
         "type": "malus",
         "exemplaires": 1,
         "description": "Pas de temps à perdre ! L'équipe adverse de votre choix écoute son prochain Extrait en vitesse x2 !",
-        "logo": ""
+        "logo": "12_avance_rapide.png"
     },
     {
         "id": 13,
-        "titre": "Silence Radio",
+        "titre": "Chrono 5s",
         "type": "malus",
         "exemplaires": 1,
         "description": "C'est une évidence ? L'équipe adverse de votre choix n'aura droit qu'aux 5 premières secondes de l'Extrait !",
-        "logo": ""
+        "logo": "13_chrono_5s.png"
     },
     {
         "id": 14,
@@ -109,7 +109,7 @@
         "type": "malus",
         "exemplaires": 2,
         "description": "Besoin d'un coup de main ? Volez une carte Chance au hasard dans la main d'une équipe adverse !",
-        "logo": ""
+        "logo": "14_pickpocket.png"
     },
     {
         "id": 15,
@@ -117,7 +117,7 @@
         "type": "malus",
         "exemplaires": 1,
         "description": "Une équipe vous semble trop sûre d'elle ? Interrompez-la et forcez-la à défausser son Extrait pour en jouer un nouveau !",
-        "logo": ""
+        "logo": "15_zapping.png"
     },
     {
         "id": 16,
@@ -125,23 +125,23 @@
         "type": "malus",
         "exemplaires": 1,
         "description": "Bonne mémoire ? L'équipe adverse de votre choix retourne sa frise et place son prochain Extrait à l'aveugle !",
-        "logo": ""
+        "logo": "16_memory.png"
     },
     {
         "id": 17,
         "titre": "Main de Fer",
         "type": "malus",
         "exemplaires": 2,
-        "description": "Une équipe adverse prend la tête ? Imposez-lui de jouer un Extrait de niveau « Difficile » !",
-        "logo": ""
+        "description": "Une équipe adverse prend la tête ? Imposez-lui de jouer un Extrait « Piège » !",
+        "logo": "17_main_de_fer.png"
     },
     {
         "id": 18,
-        "titre": "Valse des Temps",
+        "titre": "Éjection",
         "type": "malus",
         "exemplaires": 1,
         "description": "Une équipe prend trop d'avance ? Retirez la carte de votre choix de sa frise et envoyez-la dans la défausse !",
-        "logo": ""
+        "logo": "18_ejection.png"
     },
     {
         "id": 19,
@@ -149,7 +149,7 @@
         "type": "malus",
         "exemplaires": 1,
         "description": "Prenez votre temps… L'équipe adverse de votre choix écoute son prochain Extrait au ralenti (x0,5) !",
-        "logo": ""
+        "logo": "19_vinyle_fatigue.png"
     },
     {
         "id": 20,
@@ -157,7 +157,7 @@
         "type": "malus",
         "exemplaires": 1,
         "description": "Passage sous un tunnel ! L'équipe adverse de votre choix écoute son prochain Extrait en mode radio brouillée !",
-        "logo": ""
+        "logo": "20_sous_le_tunnel.png"
     },
     {
         "id": 21,
@@ -165,7 +165,7 @@
         "type": "interaction",
         "exemplaires": 2,
         "description": "On essaie de vous piéger ? Renvoyez un malus reçu vers l'équipe de votre choix et posez-le devant elle !",
-        "logo": ""
+        "logo": "21_ricochet.png"
     },
     {
         "id": 22,
@@ -173,7 +173,7 @@
         "type": "malus",
         "exemplaires": 1,
         "description": "Chut, on écoute ! L'équipe adverse de votre choix doit placer son prochain Extrait sans prononcer un mot !",
-        "logo": ""
+        "logo": "22_silence_dans_la_salle.png"
     },
     {
         "id": 23,
@@ -181,7 +181,7 @@
         "type": "malus",
         "exemplaires": 1,
         "description": "Chacun pour soi ! Désignez un joueur d'une équipe adverse : il joue le prochain Extrait tout seul !",
-        "logo": ""
+        "logo": "23_en_solo.png"
     },
     {
         "id": 24,
@@ -189,6 +189,6 @@
         "type": "bonus",
         "exemplaires": 2,
         "description": "Vous hésitez à un cheveu près ? Une marge d'erreur de ±2 ans est tolérée pour valider votre Extrait !",
-        "logo": ""
+        "logo": "24_marge_securite.png"
     }
 ]
