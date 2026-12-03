@@ -1301,7 +1301,7 @@
             }
 
             if (cardDifficulty) {
-                cardDifficulty.hidden = song['Difficulté'] !== 'Difficile';
+                cardDifficulty.hidden = song['Difficulté'] !== 'Piège';
             }
 
             if (cardYear) {

@@ -402,41 +402,41 @@
     {
         "Type": "Genre ID",
         "Valeur": 3,
-        "Nombre": 73
+        "Nombre": 69
     },
     {
         "Type": "Genre ID",
         "Valeur": 4,
-        "Nombre": 55
+        "Nombre": 63
     },
     {
         "Type": "Genre ID",
         "Valeur": 1,
-        "Nombre": 221
-    },
-    {
-        "Type": "Genre ID",
-        "Valeur": 2,
-        "Nombre": 107
+        "Nombre": 196
     },
     {
         "Type": "Genre ID",
         "Valeur": 5,
-        "Nombre": 44
+        "Nombre": 66
+    },
+    {
+        "Type": "Genre ID",
+        "Valeur": 2,
+        "Nombre": 106
     },
     {
         "Type": "Difficulté",
         "Valeur": "Moyen",
-        "Nombre": 174
+        "Nombre": 170
     },
     {
         "Type": "Difficulté",
         "Valeur": "Facile",
-        "Nombre": 296
+        "Nombre": 298
     },
     {
         "Type": "Difficulté",
-        "Valeur": "Difficile",
-        "Nombre": 30
+        "Valeur": "Piège",
+        "Nombre": 32
     }
 ]

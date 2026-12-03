@@ -88,7 +88,7 @@ def main():
             qr.make(fit=True)
 
             difficulte = str(song.get("Difficulté", ""))
-            if difficulte == "Difficile":
+            if difficulte == "Piège":
                 c_mask = SolidFillColorMask(front_color=(255, 0, 0), back_color=(255, 255, 255))
                 logo_color_rgb = COLORS_RGB["noir"]
             else:
