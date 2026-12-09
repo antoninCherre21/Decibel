@@ -11,7 +11,7 @@ Imprimez vos propres cartes munies de QR codes, flashez-les avec votre smartphon
 ## ✨ Pourquoi jouer à Décibel ?
 
 - **500 titres déjà prêts à jouer** dans le mode Musique (des années 60 aux hits récents, répartis par genres et niveaux de difficulté).
-- **Des Cartes Chance & Jetons** pour pimenter les parties (vols d'extraits, indices décennie, sabotages, vitesse x2...).
+- **Des Cartes Chance & Tickets** pour pimenter les parties (vols d'extraits, indices décennie, sabotages, vitesse x2...).
 - **Évolutif chaque année :** de nouveaux packs de cartes (`music-pack-002`, etc.) peuvent être imprimés séparément sans jamais avoir à réimprimer votre jeu existant.
 - **Zéro abonnement, zéro App Store :** la Web App fonctionne directement dans votre navigateur et s'installe en 10 secondes sur l'écran d'accueil de votre téléphone (iOS & Android).
 - **100 % personnalisable :** vous pouvez même ajouter vos propres musiques préférées grâce aux scripts Python fournis.
@@ -24,9 +24,9 @@ Imprimez vos propres cartes munies de QR codes, flashez-les avec votre smartphon
 
 Rendez-vous sur les **[Releases du projet](https://github.com/antoninCherre21/Decibel/releases)** et téléchargez le pack adapté à votre besoin :
 
-- **Première impression :** téléchargez **`music-complet`** (tout-en-un : règles, jetons, cartes Chance et toutes les cartes Musique, rangés par dossiers).
+- **Première impression :** téléchargez **`music-complet`** (tout-en-un : règles, tickets, cartes Chance et toutes les cartes Musique, rangés par dossiers).
 - **Vous avez déjà imprimé le jeu :** téléchargez uniquement le dernier pack de nouveautés (**`music-pack-XXX`**).
-- **Besoin d'un élément précis :** `regles-du-jeu`, `music-jetons`, `music-cartes-chances` ou `music-extraits-complet`.
+- **Besoin d'un élément précis :** `regles-du-jeu`, `music-tickets`, `music-cartes-chances` ou `music-extraits-complet`.
 
 #### 🖨️ 2 façons d'imprimer vos cartes
 1. **À la maison (DIY, économique et rendu pro) :**

@@ -34,13 +34,15 @@ def get_paths(mode: str) -> dict:
         "planches": os.path.join(mode_dir, "exports", "planches"),  # Dossier parent
         "planches_extraits": os.path.join(mode_dir, "exports", "planches", "extraits"),
         "planches_chances": os.path.join(mode_dir, "exports", "planches", "chances"),
-        "planches_jetons": os.path.join(mode_dir, "exports", "planches", "jetons"),
+        "planches_tickets": os.path.join(mode_dir, "exports", "planches", "tickets"),
         "planches_suivi": os.path.join(mode_dir, "exports", "planches_suivi.json"),
         "regles": os.path.join(base, "docs", "regles"),  # PDF(s) des règles du jeu
         "img": os.path.join(mode_dir, "img"),  # Ressources statiques du mode (templates, logos)
-        "jetons_img": os.path.join(mode_dir, "img", "Jetons"),
+        "tickets_img": os.path.join(mode_dir, "img", "Tickets"),
         "cartes_chances": os.path.join(mode_dir, "exports", "cartes_chances"),
         "db_chances": os.path.join(mode_dir, "db_cartes_chances.json"),
+        "cartes_tickets": os.path.join(mode_dir, "exports", "tickets"),
+        "db_tickets": os.path.join(mode_dir, "db_tickets.json"),
 
     }
 

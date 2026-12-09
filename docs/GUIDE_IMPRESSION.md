@@ -16,7 +16,7 @@ Avant de lancer l'imprimante, voici ce que contient votre pack :
 |---|---|---|---|---|
 | **🎵 Cartes Extraits (Musique)** | **A4 Portrait** (vertical) | **6 cartes** | Recto / Verso | Fond perdu (*bleed*) de **3 mm** sur le recto + **traits de coupe gris** et rogne de **1 mm** sur le verso pour absorber les petits décalages d'imprimante. |
 | **🍀 Cartes Chance** | **A4 Paysage** (horizontal) | **8 cartes** | Recto / Verso | Traits de coupe inclus pour une découpe nette. |
-| **🪙 Jetons** | A4 | Planche dédiée | Recto ou Recto/Verso | À découper (ou à coller sur du carton fin / bouchons / jetons de poker). |
+| **🎟️ Tickets** | A4 | Planche dédiée | Recto / Verso | Format ticket à découper au massicot (traits de coupe inclus, coins arrondis recommandés). |
 | **📖 Règles du jeu** | A4 | Livret / feuilles | Recto / Verso | Papier classique 80–100 g/m² suffisant. |
 
 > 💡 **Pourquoi y a-t-il une marge de sécurité (bleed) sur les cartes Extraits ?**  
@@ -132,7 +132,7 @@ Si vous choisissez cette méthode, appliquez impérativement ces **4 règles ant
 
 ### 💰 Estimation du budget maison (pour un deck complet de 500 cartes)
 
-Pour 500 cartes Extraits (6 par page), il faut **84 feuilles A4** (environ 95–100 feuilles en comptant les cartes Chance, les jetons et quelques feuilles de secours).
+Pour 500 cartes Extraits (6 par page), il faut **84 feuilles A4** (environ 95–100 feuilles en comptant les cartes Chance, les tickets et quelques feuilles de secours).
 
 | Fourniture | Quantité nécessaire | Budget estimé |
 |---|---|---|

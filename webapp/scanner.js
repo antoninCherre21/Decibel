@@ -13,7 +13,7 @@
     const MEDIA_BASE_URL = '';
     const GITHUB_REPO = 'antoninCherre21/Decibel';
 
-    // Correspondance exacte avec modes/music/genres.json et les jetons physiques Décibel
+    // Correspondance exacte avec modes/music/genres.json et les cartes et tickets physiques Décibel
     const GENRE_META = {
         1: { name: 'Pop / Variété', color: '#4287F5', dotClass: 'genre-dot--pop' },
         2: { name: 'Rock', color: '#9B59B6', dotClass: 'genre-dot--rock' },

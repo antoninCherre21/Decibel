@@ -5,11 +5,11 @@ les Releases GitHub Décibel (ou les exporte localement pour un serveur personne
 
 Architecture des Releases :
   - regles-du-jeu           : Règles du jeu (PDF dans docs/regles/) [rolling]
-  - <mode>-jetons           : Planches PDF (ou PNG) des jetons [rolling]
+  - <mode>-tickets          : Planches PDF (ou PNG) des tickets [rolling]
   - <mode>-cartes-chances   : Planches PDF des cartes Chance [rolling]
   - <mode>-pack-XXX         : Pack incrémental des nouvelles cartes uniquement [immuable]
   - <mode>-extraits-complet : Toutes les planches d'extraits du mode [rolling]
-  - <mode>-complet          : Pack Tout-en-Un du mode (règles + jetons + chances + extraits) [rolling]
+  - <mode>-complet          : Pack Tout-en-Un du mode (règles + tickets + chances + extraits) [rolling]
   - all-complet             : Pack Global tous modes confondus [rolling]
 
 Exemples d'usage :
@@ -166,11 +166,11 @@ Ce pack contient les règles officielles de Décibel prêtes à imprimer.
 """
 
 
-def notes_jetons(mode, nb_files, is_pdf, date_str):
+def notes_tickets(mode, nb_files, is_pdf, date_str):
     kind = "planche(s) PDF prête(s) à imprimer" if is_pdf else "visuel(s) PNG haute définition"
-    return f"""## 🪙 Jetons — Mode {mode.capitalize()}
+    return f"""## 🎟️ Tickets — Mode {mode.capitalize()}
 
-Ce pack contient les jetons du mode **{mode.capitalize()}**.
+Ce pack contient les tickets du mode **{mode.capitalize()}**.
 
 ### Contenu
 - **{nb_files} {kind}**
@@ -223,7 +223,7 @@ Imprimez **uniquement ce pack** pour compléter votre jeu existant sans réimpri
 def notes_extraits_complet(mode, total_cards, nb_planches, date_str):
     return f"""## 🎵 Toutes les Cartes Extraits — Mode {mode.capitalize()}
 
-Ce pack contient **uniquement toutes les cartes musicales/extraits** du mode (sans les règles, jetons ni cartes Chance).
+Ce pack contient **uniquement toutes les cartes musicales/extraits** du mode (sans les règles, tickets ni cartes Chance).
 
 ### Contenu
 - **{total_cards} cartes** au total
@@ -237,7 +237,7 @@ Ce pack contient **uniquement toutes les cartes musicales/extraits** du mode (sa
 """
 
 
-def notes_complet(mode, total_cards, nb_extraits, nb_chances, nb_jetons, nb_regles, date_str):
+def notes_complet(mode, total_cards, nb_extraits, nb_chances, nb_tickets, nb_regles, date_str):
     return f"""## 📦 Pack Complet Tout-en-Un — Mode {mode.capitalize()}
 
 Ce pack contient **tout le nécessaire pour imprimer et jouer** au mode {mode.capitalize()} dès aujourd'hui.
@@ -245,7 +245,7 @@ Ce pack contient **tout le nécessaire pour imprimer et jouer** au mode {mode.ca
 ### Contenu (organisé par dossiers dans le ZIP)
 - `extraits/` : **{total_cards} cartes** ({nb_extraits} planche(s) PDF)
 - `cartes_chances/` : **{nb_chances} planche(s) PDF**
-- `jetons/` : **{nb_jetons} fichier(s)**
+- `tickets/` : **{nb_tickets} fichier(s)**
 - `regles/` : **{nb_regles} fichier(s) PDF**
 - Mis à jour le : {date_str}
 
@@ -264,7 +264,7 @@ def notes_all(modes_summary, nb_regles, date_str):
     total = sum(c for _, c in modes_summary)
     return f"""## 🎮 Pack Global — Tous les Modes
 
-Ce pack regroupe **tous les modes de jeu** (règles, jetons, cartes Chance et extraits) en un seul téléchargement, rangés par dossiers.
+Ce pack regroupe **tous les modes de jeu** (règles, tickets, cartes Chance et extraits) en un seul téléchargement, rangés par dossiers.
 
 ### Contenu
 {lines}
@@ -302,9 +302,9 @@ def collect_mode_assets(mode: str) -> dict:
 
     chances_pdfs = list_files_with_ext(paths["planches_chances"], (".pdf",))
 
-    jetons_pdfs = list_files_with_ext(paths["planches_jetons"], (".pdf",))
-    jetons_is_pdf = bool(jetons_pdfs)
-    jetons_files = jetons_pdfs if jetons_is_pdf else list_files_with_ext(paths["jetons_img"], (".png", ".jpg", ".jpeg"))
+    tickets_pdfs = list_files_with_ext(paths["planches_tickets"], (".pdf",))
+    tickets_is_pdf = bool(tickets_pdfs)
+    tickets_files = tickets_pdfs if tickets_is_pdf else list_files_with_ext(paths["tickets_img"], (".png", ".jpg", ".jpeg"))
 
     regles_pdfs = list_files_with_ext(paths["regles"], (".pdf",))
 
@@ -315,8 +315,8 @@ def collect_mode_assets(mode: str) -> dict:
         "new_extraits": new_extraits,
         "missing_extraits": missing_extraits,
         "chances_pdfs": chances_pdfs,
-        "jetons_files": jetons_files,
-        "jetons_is_pdf": jetons_is_pdf,
+        "tickets_files": tickets_files,
+        "tickets_is_pdf": tickets_is_pdf,
         "regles_pdfs": regles_pdfs,
     }
 
@@ -355,8 +355,8 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
     new_planches = data["new_extraits"]
     missing_extraits = data["missing_extraits"]
     chances_pdfs = data["chances_pdfs"]
-    jetons_files = data["jetons_files"]
-    jetons_is_pdf = data["jetons_is_pdf"]
+    tickets_files = data["tickets_files"]
+    tickets_is_pdf = data["tickets_is_pdf"]
     regles_pdfs = data["regles_pdfs"]
 
     total_cards = sum(len(p[0].get("card_ids", [])) for p in available)
@@ -370,7 +370,7 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
         print(f"  ⚠️  Planches manquantes : {len(missing_extraits)} (ex: {', '.join(missing_extraits[:3])})")
     print(f"  Nouveaux non publiés   : {len(new_planches)} planches ({new_cards} cartes)")
     print(f"  Cartes Chance (PDF)    : {len(chances_pdfs)}")
-    print(f"  Jetons ({'PDF' if jetons_is_pdf else 'PNG'})          : {len(jetons_files)}")
+    print(f"  Tickets ({'PDF' if tickets_is_pdf else 'PNG'})         : {len(tickets_files)}")
     print(f"  Règles du jeu (PDF)    : {len(regles_pdfs)}")
 
     # Garde-fou anti-écrasement : interdire la publication d'un pack complet tronqué
@@ -391,28 +391,28 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
         if not publish_regles(regles_pdfs, out_dir, date_str, dry_run=dry_run, local_only=local_only):
             all_ok = False
 
-    # 2. Jetons
-    if only in ("all", "jetons"):
-        if jetons_files:
-            tag_j = f"{mode}-jetons"
-            zip_j = os.path.join(out_dir, f"pack_jetons_{mode}.zip")
-            make_structured_zip([(p, os.path.basename(p)) for p in jetons_files], zip_j, dry_run=dry_run)
-            print(f"\n  ▶ Mise à jour release : {tag_j}")
+    # 2. Tickets
+    if only in ("all", "tickets"):
+        if tickets_files:
+            tag_t = f"{mode}-tickets"
+            zip_t = os.path.join(out_dir, f"pack_tickets_{mode}.zip")
+            make_structured_zip([(p, os.path.basename(p)) for p in tickets_files], zip_t, dry_run=dry_run)
+            print(f"\n  ▶ Mise à jour release : {tag_t}")
             ok = publish_release(
-                tag_j,
-                f"🪙 {mode.capitalize()} — Jetons",
-                notes_jetons(mode, len(jetons_files), jetons_is_pdf, date_str),
-                [zip_j],
+                tag_t,
+                f"🎟️ {mode.capitalize()} — Tickets",
+                notes_tickets(mode, len(tickets_files), tickets_is_pdf, date_str),
+                [zip_t],
                 update=True,
                 dry_run=dry_run,
                 local_only=local_only,
             )
             if ok:
-                print(f"  ✅ Jetons mis à jour → {tag_j}")
+                print(f"  ✅ Tickets mis à jour → {tag_t}")
             else:
                 all_ok = False
         else:
-            print("\n  ℹ️  Aucun fichier de jetons trouvé → release jetons ignorée.")
+            print("\n  ℹ️  Aucun fichier de tickets trouvé → release tickets ignorée.")
 
     # 3. Cartes Chance
     if only in ("all", "chances"):
@@ -495,7 +495,7 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
         entries = []
         entries.extend((p[1], f"extraits/{os.path.basename(p[1])}") for p in available)
         entries.extend((p, f"cartes_chances/{os.path.basename(p)}") for p in chances_pdfs)
-        entries.extend((p, f"jetons/{os.path.basename(p)}") for p in jetons_files)
+        entries.extend((p, f"tickets/{os.path.basename(p)}") for p in tickets_files)
         entries.extend((p, f"regles/{os.path.basename(p)}") for p in regles_pdfs)
 
         if entries:
@@ -513,7 +513,7 @@ def process_mode(mode, out_dir, only="all", dry_run=False, local_only=False, com
                     total_cards,
                     len(available),
                     len(chances_pdfs),
-                    len(jetons_files),
+                    len(tickets_files),
                     len(regles_pdfs),
                     date_str,
                 ),
@@ -547,7 +547,7 @@ def process_all_modes(out_dir, dry_run=False, local_only=False) -> bool:
         total = sum(len(p[0].get("card_ids", [])) for p in data["available_extraits"])
         entries.extend((p[1], f"{mode}/extraits/{os.path.basename(p[1])}") for p in data["available_extraits"])
         entries.extend((p, f"{mode}/cartes_chances/{os.path.basename(p)}") for p in data["chances_pdfs"])
-        entries.extend((p, f"{mode}/jetons/{os.path.basename(p)}") for p in data["jetons_files"])
+        entries.extend((p, f"{mode}/tickets/{os.path.basename(p)}") for p in data["tickets_files"])
         summary.append((mode, total))
 
     entries.extend((p, f"regles/{os.path.basename(p)}") for p in regles_pdfs)
@@ -593,7 +593,7 @@ def main():
     parser.add_argument("--all-modes", action="store_true",
                         help="Met à jour le pack global tous modes uniquement.")
     parser.add_argument("--only", type=str,
-                        choices=["all", "regles", "jetons", "chances", "extraits", "complet"],
+                        choices=["all", "regles", "tickets", "chances", "extraits", "complet"],
                         default="all",
                         help="Composant spécifique à publier (défaut: all).")
     parser.add_argument("--complete-only", action="store_true",

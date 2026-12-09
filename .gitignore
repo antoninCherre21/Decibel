@@ -15,10 +15,11 @@ modes/*/assets/pochettes/
 modes/*/exports/qrcodes/
 modes/*/exports/cartes/
 modes/*/exports/cartes_chances/
+modes/*/exports/tickets/
 modes/*/cartes_chances/
 modes/*/exports/planches/extraits/*.pdf
 modes/*/exports/planches/chances/*.pdf
-modes/*/exports/planches/jetons/*.pdf
+modes/*/exports/planches/tickets/*.pdf
 
 # Packs de release (ZIP) — stockés sur l'onglet Releases de GitHub ou votre serveur, pas dans le repo
 *.zip

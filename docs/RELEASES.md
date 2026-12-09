@@ -11,7 +11,7 @@ Le projet sépare strictement les **sources légères** (versionnées dans Git) 
 | Emplacement | Contenu | Pourquoi ? |
 | :--- | :--- | :--- |
 | **Dépôt Git** | Code source (`scripts/`, `webapp/`), bases JSON (`modes/<mode>/db.json`, `db_cartes_chances.json`, `planches_suivi.json`), templates graphiques légers, documentation (`docs/`). | Garde l'historique Git rapide, léger et facile à cloner ou déployer sur GitHub Pages. |
-| **Releases GitHub / Serveur** | Archives `.zip` contenant les planches d'impression PDF haute définition, les visuels de jetons, les règles PDF (générés dans `dist_releases/`). | Les PDF et ZIP imprimables pèsent plusieurs dizaines/centaines de Mo et ne doivent **jamais** être commités dans Git. |
+| **Releases GitHub / Serveur** | Archives `.zip` contenant les planches d'impression PDF haute définition, les visuels de tickets, les règles PDF (générés dans `dist_releases/`). | Les PDF et ZIP imprimables pèsent plusieurs dizaines/centaines de Mo et ne doivent **jamais** être commités dans Git. |
 
 > **Astuce :** Le dossier `dist_releases/` généré localement sert de zone de staging pour les archives `.zip` avant leur envoi sur GitHub Releases ou leur synchronisation vers un serveur personnel (voir [HEBERGEMENT_SERVEUR.md](HEBERGEMENT_SERVEUR.md)).
 
@@ -24,18 +24,18 @@ Le script `scripts/6_auto_create_release.py` produit et maintient **7 types de R
 | Tag GitHub | Type | Nom du ZIP généré | Dossier source (`utils.py`) | Contenu & structure |
 | :--- | :--- | :--- | :--- | :--- |
 | `regles-du-jeu` | **Rolling** (mis à jour) | `decibel_regles_du_jeu.zip` | `docs/regles/` (`.pdf`) | Tous les fichiers PDF des règles du jeu, à la racine du ZIP. |
-| `<mode>-jetons` | **Rolling** (mis à jour) | `pack_jetons_<mode>.zip` | `modes/<mode>/exports/planches/jetons/` (`.pdf`) **ou**, à défaut, `modes/<mode>/img/Jetons/` (`.png`, `.jpg`, `.jpeg`) | Planches PDF prêtes à imprimer (prioritaires) ou visuels haute définition des jetons. |
+| `<mode>-tickets` | **Rolling** (mis à jour) | `pack_tickets_<mode>.zip` | `modes/<mode>/exports/planches/tickets/` (`.pdf`) **ou**, à défaut, `modes/<mode>/img/Tickets/` (`.png`, `.jpg`, `.jpeg`) | Planches PDF prêtes à imprimer (prioritaires) ou visuels haute définition des tickets. |
 | `<mode>-cartes-chances` | **Rolling** (mis à jour) | `pack_cartes_chances_<mode>.zip` | `modes/<mode>/exports/planches/chances/` (`.pdf`) | Toutes les planches PDF des Cartes Chance (A4 paysage, recto/verso, 8 cartes/page). |
 | `<mode>-pack-XXX` | **Immuable** (créé une seule fois) | `pack_XXX_<mode>.zip` | `modes/<mode>/exports/planches/extraits/` (`.pdf` non encore publiés) | **Uniquement les nouvelles planches** d'extraits générées depuis le dernier pack (`001`, `002`, `003`…). |
-| `<mode>-extraits-complet` | **Rolling** (mis à jour) | `pack_extraits_complet_<mode>.zip` | `modes/<mode>/exports/planches/extraits/` (tous les `.pdf` suivis) | L'intégralité des planches d'extraits du mode (sans règles, jetons ni cartes Chance). |
-| `<mode>-complet` | **Rolling** (marqué **`latest`**) | `pack_complet_<mode>.zip` | Tous les dossiers ci-dessus | Pack **Tout-en-Un** du mode, organisé en 4 sous-dossiers : `extraits/`, `cartes_chances/`, `jetons/`, `regles/`. |
-| `all-complet` | **Rolling** (mis à jour) | `pack_complet_all_modes.zip` | Tous les modes détectés dans `modes/` + `docs/regles/` | Pack global regroupant tous les modes dans `<mode>/extraits/`, `<mode>/cartes_chances/`, `<mode>/jetons/` et `regles/`. |
+| `<mode>-extraits-complet` | **Rolling** (mis à jour) | `pack_extraits_complet_<mode>.zip` | `modes/<mode>/exports/planches/extraits/` (tous les `.pdf` suivis) | L'intégralité des planches d'extraits du mode (sans règles, tickets ni cartes Chance). |
+| `<mode>-complet` | **Rolling** (marqué **`latest`**) | `pack_complet_<mode>.zip` | Tous les dossiers ci-dessus | Pack **Tout-en-Un** du mode, organisé en 4 sous-dossiers : `extraits/`, `cartes_chances/`, `tickets/`, `regles/`. |
+| `all-complet` | **Rolling** (mis à jour) | `pack_complet_all_modes.zip` | Tous les modes détectés dans `modes/` + `docs/regles/` | Pack global regroupant tous les modes dans `<mode>/extraits/`, `<mode>/cartes_chances/`, `<mode>/tickets/` et `regles/`. |
 
 ### Détails importants sur le comportement
 
 - **Rolling (`update=True`) :** Si la Release existe déjà sur GitHub, son titre et ses notes sont mis à jour (`gh release edit`) et son fichier ZIP est remplacé en place (`gh release upload --clobber`). Le lien de téléchargement reste donc stable dans le temps.
 - **Immuable (`update=False`) :** Chaque pack incrémental (`music-pack-001`, `music-pack-002`, etc.) est figé dès sa publication afin que les joueurs qui ont déjà imprimé le pack `001` puissent imprimer uniquement le pack `002` plus tard.
-- **Priorité des jetons :** Si au moins un `.pdf` est présent dans `modes/<mode>/exports/planches/jetons/`, ce sont ces planches PDF qui sont empaquetées. Sinon, le script bascule automatiquement sur les images (`.png`, `.jpg`, `.jpeg`) présentes dans `modes/<mode>/img/Jetons/`.
+- **Priorité des tickets :** Si au moins un `.pdf` est présent dans `modes/<mode>/exports/planches/tickets/`, ce sont ces planches PDF qui sont empaquetées. Sinon, le script bascule automatiquement sur les images (`.png`, `.jpg`, `.jpeg`) présentes dans `modes/<mode>/img/Tickets/`.
 - **Marqueur `latest` :** Seule la release `<mode>-complet` est publiée avec le drapeau `--latest` sur GitHub (toutes les autres utilisent `--latest=false`), pour que les nouveaux venus tombent immédiatement sur le pack Tout-en-Un.
 
 ---
@@ -66,7 +66,7 @@ Ce fichier contient deux listes clés :
    - Création d'une nouvelle release immuable **`music-pack-002`** (`pack_002_music.zip`) contenant **uniquement** les nouvelles planches.
    - Enregistrement de `music-pack-002` dans `modes/music/exports/planches_suivi.json` (uniquement si la publication GitHub réussit et que ni `--dry-run` ni `--local-only` n'est actif).
    - Mise à jour de **`music-extraits-complet`** (`pack_extraits_complet_music.zip`) avec l'ensemble des planches d'extraits.
-   - Mise à jour de **`music-complet`** (`pack_complet_music.zip`) avec l'ensemble des extraits, cartes Chance, jetons et règles.
+   - Mise à jour de **`music-complet`** (`pack_complet_music.zip`) avec l'ensemble des extraits, cartes Chance, tickets et règles.
 5. **Commit du suivi :** Pensez à commiter la mise à jour de `modes/music/db.json` et `modes/music/exports/planches_suivi.json` dans Git pour conserver l'état des packs publiés.
 
 > **Note :** Si aucune nouvelle planche d'extraits n'a été générée, aucun pack incrémental n'est créé ; seules les releases rolling concernées sont mises à jour.
@@ -90,7 +90,7 @@ gh auth status
 
 ```text
 python scripts/6_auto_create_release.py [--mode <mode> | --all-modes]
-                                        [--only {all,regles,jetons,chances,extraits,complet}]
+                                        [--only {all,regles,tickets,chances,extraits,complet}]
                                         [--complete-only]
                                         [--output-dir <dossier>]
                                         [--local-only]
@@ -101,7 +101,7 @@ python scripts/6_auto_create_release.py [--mode <mode> | --all-modes]
 | :--- | :--- |
 | `--mode <mode>` | Mode à publier (détecté automatiquement dans `modes/`, ex. `music`). |
 | `--all-modes` | Met à jour uniquement la release globale `all-complet` (`pack_complet_all_modes.zip`) en regroupant tous les modes disponibles. |
-| `--only <cible>` | Restreint l'opération à un seul composant : `all` (défaut), `regles`, `jetons`, `chances`, `extraits` ou `complet`. |
+| `--only <cible>` | Restreint l'opération à un seul composant : `all` (défaut), `regles`, `tickets`, `chances`, `extraits` ou `complet`. |
 | `--complete-only` | Empêche la création d'un nouveau pack incrémental `<mode>-pack-XXX` et met uniquement à jour les packs complets. |
 | `--output-dir <dir>` | Dossier où enregistrer les ZIP générés (défaut : `dist_releases/` à la racine du projet). |
 | `--local-only` | Génère les ZIP localement sans appeler `gh` ni modifier `planches_suivi.json` (idéal pour un hébergement sur serveur personnel). |
@@ -124,9 +124,9 @@ python scripts/6_auto_create_release.py --mode music --local-only
 python scripts/6_auto_create_release.py --mode music --only regles
 ```
 
-**4. Mettre à jour uniquement les jetons :**
+**4. Mettre à jour uniquement les tickets :**
 ```bash
-python scripts/6_auto_create_release.py --mode music --only jetons
+python scripts/6_auto_create_release.py --mode music --only tickets
 ```
 
 **5. Mettre à jour uniquement les Cartes Chance :**
