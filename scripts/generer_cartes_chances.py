@@ -413,15 +413,32 @@ def generate_versos(paths, default_copies=2):
     return generated_entries
 
 
-def draw_crop_marks(draw, x_positions, y_positions, width, height, margin_x, margin_y, gap=26):
-    """Dessine des traits de coupe en croix dans les marges, sans jamais toucher le fond perdu."""
+def draw_crop_marks(
+    draw,
+    x_positions,
+    y_positions,
+    width,
+    height,
+    margin_x,
+    margin_y,
+    gap=26,
+    inner_x_gaps=(),
+    inner_y_gaps=(),
+):
+    """Dessine des traits de coupe dans les marges extérieures et entre les cartes, sans jamais toucher le fond perdu."""
     color = (170, 170, 170)  # Gris clair
     for x in x_positions:
         draw.line([(x, 0), (x, margin_y - gap)], fill=color, width=2)
         draw.line([(x, height), (x, height - margin_y + gap)], fill=color, width=2)
+        for y0, y1 in inner_y_gaps:
+            if y1 > y0:
+                draw.line([(x, y0), (x, y1)], fill=color, width=2)
     for y in y_positions:
         draw.line([(0, y), (margin_x - gap, y)], fill=color, width=2)
         draw.line([(width, y), (width - margin_x + gap, y)], fill=color, width=2)
+        for x0, x1 in inner_x_gaps:
+            if x1 > x0:
+                draw.line([(x0, y), (x1, y)], fill=color, width=2)
 
 
 def generate_planches(paths, verso_entries):
@@ -445,12 +462,28 @@ def generate_planches(paths, verso_entries):
     BLEED = int(1 * MM_TO_PX)
     BORDER_OUT_RECTO = int(3 * MM_TO_PX)   # 3 mm de fond perdu côté recto noir (absorbe le décalage recto/verso)
     BORDER_OUT_VERSO = int(1 * MM_TO_PX)   # 1 mm supplémentaire côté verso (+1 mm de rogne = 2 mm au-delà du trait de coupe)
-    CROP_MARK_GAP = BORDER_OUT_VERSO + 16  # Espace propre entre le fond perdu et les traits de coupe
+    CROP_MARK_GAP = BORDER_OUT_VERSO + 16  # Espace propre entre le fond perdu et les traits de coupe extérieurs
+    INNER_CROP_GAP = BORDER_OUT_VERSO + 5  # Espace propre entre le fond perdu verso et les traits de coupe intérieurs
 
     TOTAL_W = (CARDS_PER_ROW * CARD_W) + (CARDS_PER_ROW - 1) * SPACING
     TOTAL_H = (CARDS_PER_COL * CARD_H) + (CARDS_PER_COL - 1) * SPACING
     MARGIN_X = (A4_WIDTH - TOTAL_W) // 2
     MARGIN_Y = (A4_HEIGHT - TOTAL_H) // 2
+
+    inner_x_gaps = [
+        (
+            MARGIN_X + col * (CARD_W + SPACING) + CARD_W + INNER_CROP_GAP,
+            MARGIN_X + (col + 1) * (CARD_W + SPACING) - INNER_CROP_GAP,
+        )
+        for col in range(CARDS_PER_ROW - 1)
+    ]
+    inner_y_gaps = [
+        (
+            MARGIN_Y + row * (CARD_H + SPACING) + CARD_H + INNER_CROP_GAP,
+            MARGIN_Y + (row + 1) * (CARD_H + SPACING) - INNER_CROP_GAP,
+        )
+        for row in range(CARDS_PER_COL - 1)
+    ]
 
     # Chargement du recto commun
     recto_path = os.path.join(paths["img"], "recto_carteChance.png")
@@ -516,10 +549,8 @@ def generate_planches(paths, verso_entries):
             )
             page_verso.paste(v_img, (x, y))
 
-            if row_recto == 0:
-                x_cuts.extend([x + BLEED, x + CARD_W - BLEED])
-            if col_verso == 0:
-                y_cuts.extend([y + BLEED, y + CARD_H - BLEED])
+            x_cuts.extend([x + BLEED, x + CARD_W - BLEED])
+            y_cuts.extend([y + BLEED, y + CARD_H - BLEED])
 
         draw_crop_marks(
             draw_v,
@@ -530,6 +561,8 @@ def generate_planches(paths, verso_entries):
             MARGIN_X,
             MARGIN_Y,
             gap=CROP_MARK_GAP,
+            inner_x_gaps=inner_x_gaps,
+            inner_y_gaps=inner_y_gaps,
         )
 
         output_pdf = os.path.join(planches_dir, planche_name)

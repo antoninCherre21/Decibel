@@ -28,7 +28,7 @@
         "titre": "Recyclage",
         "type": "bonus",
         "exemplaires": 2,
-        "description": "Un air de déjà-vu ? Jouez un Extrait au hasard depuis la défausse !",
+        "description": "Rien ne se perd ! Jouez un Extrait au hasard depuis la défausse !",
         "logo": "4_recyclage.png"
     },
     {
@@ -65,11 +65,11 @@
     },
     {
         "id": 9,
-        "titre": "Le Jeton",
+        "titre": "Le Ticket",
         "type": "interaction",
         "exemplaires": 2,
         "description": "Une équipe adverse se trompe ? Intervenez et placez l'Extrait au bon endroit pour le voler !",
-        "logo": "9_le_jeton.png"
+        "logo": "9_le_ticket.png"
     },
     {
         "id": 10,
@@ -116,7 +116,7 @@
         "titre": "Disque Rayé",
         "type": "malus",
         "exemplaires": 1,
-        "description": "Une équipe vous semble trop sûre d'elle ? Interrompez-la et forcez-la à défausser son Extrait pour en jouer un nouveau !",
+        "description": "Une équipe vous semble trop sûre d'elle ? Interrompez-la : elle défausse son Extrait et en joue un nouveau !",
         "logo": "15_disque_raye.png"
     },
     {
@@ -156,7 +156,7 @@
         "titre": "Sous le Tunnel",
         "type": "malus",
         "exemplaires": 1,
-        "description": "Passage sous un tunnel ! L'équipe adverse de votre choix écoute son prochain Extrait façon radio brouillée !",
+        "description": "Oups, plus de signal ! L'équipe adverse de votre choix écoute son prochain Extrait façon radio brouillée !",
         "logo": "20_sous_le_tunnel.png"
     },
     {
