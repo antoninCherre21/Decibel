@@ -34,14 +34,36 @@ def render_planche_pdf(chunk: list, cards: dict, output_pdf: str):
     margin_x = (A4_WIDTH - total_w) // 2
     margin_y = (A4_HEIGHT - total_h) // 2
 
+    inner_crop_gap = 12  # ~1 mm de blanc entre le bord de la carte et le trait de coupe intérieur
+    inner_x_gaps = [
+        (
+            margin_x + col * (card_px + spacing) + card_px + inner_crop_gap,
+            margin_x + (col + 1) * (card_px + spacing) - inner_crop_gap,
+        )
+        for col in range(CARDS_PER_ROW - 1)
+    ]
+    inner_y_gaps = [
+        (
+            margin_y + row * (card_px + spacing) + card_px + inner_crop_gap,
+            margin_y + (row + 1) * (card_px + spacing) - inner_crop_gap,
+        )
+        for row in range(CARDS_PER_COL - 1)
+    ]
+
     def draw_crop_marks(draw, x_positions, y_positions):
         color = (180, 180, 180)
         for x in x_positions:
             draw.line([(x, 0), (x, margin_y - 20)], fill=color, width=2)
             draw.line([(x, A4_HEIGHT), (x, A4_HEIGHT - margin_y + 20)], fill=color, width=2)
+            for y0, y1 in inner_y_gaps:
+                if y1 > y0:
+                    draw.line([(x, y0), (x, y1)], fill=color, width=2)
         for y in y_positions:
             draw.line([(0, y), (margin_x - 20, y)], fill=color, width=2)
             draw.line([(A4_WIDTH, y), (A4_WIDTH - margin_x + 20, y)], fill=color, width=2)
+            for x0, x1 in inner_x_gaps:
+                if x1 > x0:
+                    draw.line([(x0, y), (x1, y)], fill=color, width=2)
 
     # Échantillonner la couleur de fond du premier recto pour le fond perdu
     bg_color = (18, 22, 45)
@@ -83,10 +105,8 @@ def render_planche_pdf(chunk: list, cards: dict, output_pdf: str):
         y = margin_y + row_recto * (card_px + spacing)
         page_verso.paste(img, (x, y))
 
-        if row_recto == 0:
-            x_cuts.extend([x + bleed, x + card_px - bleed])
-        if col_verso == 0:
-            y_cuts.extend([y + bleed, y + card_px - bleed])
+        x_cuts.extend([x + bleed, x + card_px - bleed])
+        y_cuts.extend([y + bleed, y + card_px - bleed])
 
     draw_crop_marks(draw_v, sorted(set(x_cuts)), sorted(set(y_cuts)))
     page_recto.save(output_pdf, save_all=True, append_images=[page_verso], resolution=DPI)
