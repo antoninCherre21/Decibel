@@ -9,7 +9,7 @@
     },
     {
         "id": 2,
-        "titre": "Indice Décennie",
+        "titre": "Zoom Décennie",
         "type": "bonus",
         "exemplaires": 2,
         "description": "Un doute sur l'année de l'Extrait ? Demandez au DJ de vous révéler la décennie !",
@@ -28,7 +28,7 @@
         "titre": "Recyclage",
         "type": "bonus",
         "exemplaires": 2,
-        "description": "Vous vous sentez chanceux ? Jouez un Extrait au hasard depuis la défausse !",
+        "description": "Un air de déjà-vu ? Jouez un Extrait au hasard depuis la défausse !",
         "logo": "4_recyclage.png"
     },
     {
@@ -36,7 +36,7 @@
         "titre": "Le Pari",
         "type": "interaction",
         "exemplaires": 2,
-        "description": "Sûr de vous ? Pariez avant la révélation sur la réussite ou l'échec d'une équipe adverse : si vous gagnez, jouez un tour bonus !",
+        "description": "Envie de tenter le coup ? Pariez sur la réussite ou l'échec d'une équipe adverse et jouez un tour bonus !",
         "logo": "5_le_pari.png"
     },
     {
@@ -60,7 +60,7 @@
         "titre": "Bouclier",
         "type": "interaction",
         "exemplaires": 3,
-        "description": "Prêt à parer le coup ? Posez cette carte devant vous : elle annule le prochain malus qui vous cible !",
+        "description": "À l'abri des coups bas ! Annulez le prochain malus qui vous cible !",
         "logo": "8_bouclier.png"
     },
     {
@@ -81,7 +81,7 @@
     },
     {
         "id": 11,
-        "titre": "Sabotage",
+        "titre": "Choix Imposé",
         "type": "malus",
         "exemplaires": 2,
         "description": "Envie de corser le jeu ? Imposez le genre musical du prochain Extrait d'une équipe adverse !",
@@ -97,7 +97,7 @@
     },
     {
         "id": 13,
-        "titre": "Chrono 5s",
+        "titre": "Chrono 5''",
         "type": "malus",
         "exemplaires": 1,
         "description": "C'est une évidence ? L'équipe adverse de votre choix n'aura droit qu'aux 5 premières secondes de l'Extrait !",
@@ -113,18 +113,18 @@
     },
     {
         "id": 15,
-        "titre": "Zapping",
+        "titre": "Disque Rayé",
         "type": "malus",
         "exemplaires": 1,
         "description": "Une équipe vous semble trop sûre d'elle ? Interrompez-la et forcez-la à défausser son Extrait pour en jouer un nouveau !",
-        "logo": "15_zapping.png"
+        "logo": "15_disque_raye.png"
     },
     {
         "id": 16,
         "titre": "Memory",
         "type": "malus",
         "exemplaires": 1,
-        "description": "Bonne mémoire ? L'équipe adverse de votre choix retourne sa frise et place son prochain Extrait à l'aveugle !",
+        "description": "Vous avez révisé ? L'équipe adverse de votre choix retourne sa frise et place son prochain Extrait à l'aveugle !",
         "logo": "16_memory.png"
     },
     {
@@ -156,7 +156,7 @@
         "titre": "Sous le Tunnel",
         "type": "malus",
         "exemplaires": 1,
-        "description": "Passage sous un tunnel ! L'équipe adverse de votre choix écoute son prochain Extrait en mode radio brouillée !",
+        "description": "Passage sous un tunnel ! L'équipe adverse de votre choix écoute son prochain Extrait façon radio brouillée !",
         "logo": "20_sous_le_tunnel.png"
     },
     {
@@ -164,7 +164,7 @@
         "titre": "Ricochet",
         "type": "interaction",
         "exemplaires": 2,
-        "description": "On essaie de vous piéger ? Renvoyez un malus reçu vers l'équipe de votre choix et posez-le devant elle !",
+        "description": "On essaie de vous piéger ? Renvoyez un malus reçu vers l'équipe de votre choix !",
         "logo": "21_ricochet.png"
     },
     {
@@ -180,7 +180,7 @@
         "titre": "En Solo",
         "type": "malus",
         "exemplaires": 1,
-        "description": "Chacun pour soi ! Désignez un joueur d'une équipe adverse : il joue le prochain Extrait tout seul !",
+        "description": "Place à l'artiste ! Désignez une personne d'une équipe adverse : elle joue le prochain Extrait toute seule !",
         "logo": "23_en_solo.png"
     },
     {
@@ -188,7 +188,7 @@
         "titre": "Marge de Sécurité",
         "type": "bonus",
         "exemplaires": 2,
-        "description": "Vous hésitez à un cheveu près ? Une marge d'erreur de ±2 ans est tolérée pour valider votre Extrait !",
+        "description": "Vous hésitez à un cheveu près ? Une marge d'erreur de 2 ans est tolérée pour valider votre Extrait !",
         "logo": "24_marge_securite.png"
     }
 ]

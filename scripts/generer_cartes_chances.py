@@ -188,14 +188,34 @@ def wrap_text_balanced(draw, text, font, max_width):
     return "\n".join(lines)
 
 
+def compute_text_block_metrics(font, text, spacing):
+    """Calcule la hauteur d'un bloc de texte à partir des métriques fixes de la police (indépendant des jambages g/p/y et accents)."""
+    lines = text.split("\n") if text else []
+    n = len(lines)
+    if n == 0:
+        return [], 0, 0, 0
+    ascent, descent = font.getmetrics()
+    line_h = ascent + descent
+    step = line_h + spacing
+    total_h = n * line_h + max(0, n - 1) * spacing
+    return lines, total_h, ascent, step
+
+
+def draw_lines_by_baseline(draw, cx, top_y, lines, font, ascent, step, fill):
+    """Dessine chaque ligne sur une ligne de base (baseline) strictement régulière."""
+    for idx, line in enumerate(lines):
+        baseline_y = top_y + ascent + idx * step
+        draw.text((cx, baseline_y), line, font=font, fill=fill, anchor="ms")
+
+
 def fit_description_fonts(draw, hook, rule, fonts_dir, max_text_w, max_box_h, scale):
-    """Choisit les tailles optimales (~9,6 pt règle / ~8,2 pt accroche à 300 DPI) et ajuste si texte long."""
+    """Choisit les tailles optimales (~9,6 pt règle / ~8,2 pt accroche à 300 DPI) avec métriques de ligne fixes."""
     S = scale
     candidates = [
-        (34, 40, 10, 12, 22),   # Optimal : ~8.2pt accroche / ~9.6pt règle
-        (32, 38, 9, 11, 20),
-        (30, 36, 9, 10, 18),
-        (28, 34, 8, 10, 16),
+        (34, 40, 8, 10, 22),   # Optimal : ~8.2pt accroche / ~9.6pt règle
+        (32, 38, 7, 9, 20),
+        (30, 36, 7, 8, 18),
+        (28, 34, 6, 8, 16),
     ]
     for hook_sz, rule_sz, h_sp, r_sp, gap in candidates:
         hook_font = load_font(fonts_dir, "PlusJakartaSans-Italic.ttf", hook_sz * S)
@@ -204,19 +224,29 @@ def fit_description_fonts(draw, hook, rule, fonts_dir, max_text_w, max_box_h, sc
         hook_wrapped = wrap_text_balanced(draw, hook, hook_font, max_text_w) if hook else ""
         rule_wrapped = wrap_text_balanced(draw, rule, rule_font, max_text_w)
 
-        hook_h = 0
-        if hook_wrapped:
-            hb = draw.multiline_textbbox((0, 0), hook_wrapped, font=hook_font, align="center", spacing=h_sp * S)
-            hook_h = hb[3] - hb[1]
+        hook_lines, hook_h, hook_asc, hook_step = compute_text_block_metrics(hook_font, hook_wrapped, h_sp * S)
+        rule_lines, rule_h, rule_asc, rule_step = compute_text_block_metrics(rule_font, rule_wrapped, r_sp * S)
 
-        rb = draw.multiline_textbbox((0, 0), rule_wrapped, font=rule_font, align="center", spacing=r_sp * S)
-        rule_h = rb[3] - rb[1]
-
-        total_h = hook_h + (gap * S if hook_wrapped else 0) + rule_h
+        effective_gap = gap * S if hook_lines else 0
+        total_h = hook_h + effective_gap + rule_h
         if total_h <= max_box_h:
-            return hook_font, rule_font, hook_wrapped, rule_wrapped, hook_h, rule_h, h_sp * S, r_sp * S, (gap * S if hook_wrapped else 0)
+            return (
+                hook_font, rule_font,
+                hook_lines, rule_lines,
+                hook_h, rule_h,
+                hook_asc, hook_step,
+                rule_asc, rule_step,
+                effective_gap,
+            )
 
-    return hook_font, rule_font, hook_wrapped, rule_wrapped, hook_h, rule_h, h_sp * S, r_sp * S, (gap * S if hook_wrapped else 0)
+    return (
+        hook_font, rule_font,
+        hook_lines, rule_lines,
+        hook_h, rule_h,
+        hook_asc, hook_step,
+        rule_asc, rule_step,
+        effective_gap,
+    )
 
 
 def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, scale=2):
@@ -249,7 +279,7 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
     pill_w = (348 if label == "INTERACTION" else 274) * S
     pill_h = 54 * S
     px0 = (W - pill_w) / 2
-    py0 = 66 * S
+    py0 = 64 * S
     draw.rounded_rectangle(
         [px0, py0, px0 + pill_w, py0 + pill_h],
         radius=pill_h / 2,
@@ -267,14 +297,12 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
         tracking=4 * S,
     )
 
-    # 3. Titre agrandi + barre d'accent centrée
-    title_y = 136 * S
-    bbox_t = draw.textbbox((0, 0), titre, font=title_font)
-    tw = bbox_t[2] - bbox_t[0]
-    draw.text(((W - tw) / 2, title_y), titre, font=title_font, fill=INK_DARK)
+    # 3. Titre aligné sur une ligne de base fixe + barre d'accent à hauteur 100 % fixe sur les 24 cartes
+    title_baseline_y = 198 * S
+    draw.text((W / 2, title_baseline_y), titre, font=title_font, fill=INK_DARK, anchor="ms")
 
     bar_w, bar_h = 84 * S, 7 * S
-    bar_y = title_y + bbox_t[3] + 18 * S
+    bar_y = 226 * S
     draw.rounded_rectangle(
         [(W - bar_w) / 2, bar_y, (W + bar_w) / 2, bar_y + bar_h],
         radius=4 * S,
@@ -324,34 +352,23 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
     max_text_w = (box_x1 - box_x0) - 52 * S
     max_box_h = (box_y1 - box_y0) - 44 * S
 
-    hook_font, rule_font, hook_wrapped, rule_wrapped, hook_h, rule_h, h_sp, r_sp, gap = fit_description_fonts(
-        draw, hook, rule, fonts_dir, max_text_w, max_box_h, S
-    )
+    (
+        hook_font, rule_font,
+        hook_lines, rule_lines,
+        hook_h, rule_h,
+        hook_asc, hook_step,
+        rule_asc, rule_step,
+        gap,
+    ) = fit_description_fonts(draw, hook, rule, fonts_dir, max_text_w, max_box_h, S)
 
     total_text_h = hook_h + gap + rule_h
     start_y = box_y0 + ((box_y1 - box_y0) - total_text_h) / 2
 
-    if hook_wrapped:
-        draw.multiline_text(
-            (W / 2, start_y),
-            hook_wrapped,
-            font=hook_font,
-            fill=INK_MUTED,
-            anchor="ma",
-            align="center",
-            spacing=h_sp,
-        )
+    if hook_lines:
+        draw_lines_by_baseline(draw, W / 2, start_y, hook_lines, hook_font, hook_asc, hook_step, INK_MUTED)
         start_y += hook_h + gap
 
-    draw.multiline_text(
-        (W / 2, start_y),
-        rule_wrapped,
-        font=rule_font,
-        fill=INK_DARK,
-        anchor="ma",
-        align="center",
-        spacing=r_sp,
-    )
+    draw_lines_by_baseline(draw, W / 2, start_y, rule_lines, rule_font, rule_asc, rule_step, INK_DARK)
 
     # 6. Pied de carte éditorial discret
     footer_text = f"DÉCIBEL  •  {cid:02d}"
@@ -396,15 +413,15 @@ def generate_versos(paths, default_copies=2):
     return generated_entries
 
 
-def draw_crop_marks(draw, x_positions, y_positions, width, height, margin_x, margin_y):
-    """Dessine des traits de coupe en croix dans les marges."""
-    color = (180, 180, 180)  # Gris clair
+def draw_crop_marks(draw, x_positions, y_positions, width, height, margin_x, margin_y, gap=26):
+    """Dessine des traits de coupe en croix dans les marges, sans jamais toucher le fond perdu."""
+    color = (170, 170, 170)  # Gris clair
     for x in x_positions:
-        draw.line([(x, 0), (x, margin_y - 20)], fill=color, width=2)
-        draw.line([(x, height), (x, height - margin_y + 20)], fill=color, width=2)
+        draw.line([(x, 0), (x, margin_y - gap)], fill=color, width=2)
+        draw.line([(x, height), (x, height - margin_y + gap)], fill=color, width=2)
     for y in y_positions:
-        draw.line([(0, y), (margin_x - 20, y)], fill=color, width=2)
-        draw.line([(width, y), (width - margin_x + 20, y)], fill=color, width=2)
+        draw.line([(0, y), (margin_x - gap, y)], fill=color, width=2)
+        draw.line([(width, y), (width - margin_x + gap, y)], fill=color, width=2)
 
 
 def generate_planches(paths, verso_entries):
@@ -426,7 +443,9 @@ def generate_planches(paths, verso_entries):
     MM_TO_PX = DPI / 25.4
     SPACING = int(5 * MM_TO_PX)
     BLEED = int(1 * MM_TO_PX)
-    BORDER_OUT = int(3 * MM_TO_PX)
+    BORDER_OUT_RECTO = int(3 * MM_TO_PX)   # 3 mm de fond perdu côté recto noir (absorbe le décalage recto/verso)
+    BORDER_OUT_VERSO = int(1 * MM_TO_PX)   # 1 mm supplémentaire côté verso (+1 mm de rogne = 2 mm au-delà du trait de coupe)
+    CROP_MARK_GAP = BORDER_OUT_VERSO + 16  # Espace propre entre le fond perdu et les traits de coupe
 
     TOTAL_W = (CARDS_PER_ROW * CARD_W) + (CARDS_PER_ROW - 1) * SPACING
     TOTAL_H = (CARDS_PER_COL * CARD_H) + (CARDS_PER_COL - 1) * SPACING
@@ -463,7 +482,7 @@ def generate_planches(paths, verso_entries):
             y = MARGIN_Y + row * (CARD_H + SPACING)
 
             draw_r.rectangle(
-                [x - BORDER_OUT, y - BORDER_OUT, x + CARD_W + BORDER_OUT, y + CARD_H + BORDER_OUT],
+                [x - BORDER_OUT_RECTO, y - BORDER_OUT_RECTO, x + CARD_W + BORDER_OUT_RECTO, y + CARD_H + BORDER_OUT_RECTO],
                 fill=bg_color_recto,
             )
             page_recto.paste(recto_img, (x, y))
@@ -486,13 +505,13 @@ def generate_planches(paths, verso_entries):
             x = MARGIN_X + col_verso * (CARD_W + SPACING)
             y = MARGIN_Y + row_recto * (CARD_H + SPACING)
 
-            # Fond perdu (bleed verso) : blanc cassé partout + prolongation du bandeau coloré en haut !
+            # Fond perdu fin (bleed verso) : 2 mm au total au-delà du trait de coupe, sans empiéter sur les repères
             draw_v.rectangle(
-                [x - BORDER_OUT, y - BORDER_OUT, x + CARD_W + BORDER_OUT, y + CARD_H + BORDER_OUT],
+                [x - BORDER_OUT_VERSO, y - BORDER_OUT_VERSO, x + CARD_W + BORDER_OUT_VERSO, y + CARD_H + BORDER_OUT_VERSO],
                 fill=BG_COLOR,
             )
             draw_v.rectangle(
-                [x - BORDER_OUT, y - BORDER_OUT, x + CARD_W + BORDER_OUT, y + 38],
+                [x - BORDER_OUT_VERSO, y - BORDER_OUT_VERSO, x + CARD_W + BORDER_OUT_VERSO, y + 38],
                 fill=accent_color,
             )
             page_verso.paste(v_img, (x, y))
@@ -510,6 +529,7 @@ def generate_planches(paths, verso_entries):
             A4_HEIGHT,
             MARGIN_X,
             MARGIN_Y,
+            gap=CROP_MARK_GAP,
         )
 
         output_pdf = os.path.join(planches_dir, planche_name)
