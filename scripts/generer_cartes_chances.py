@@ -309,27 +309,14 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
         fill=accent,
     )
 
-    # 4. Médaillon circulaire pastel agrandi + icône auto-recadrée
+    # 4. Icône centrée directement sur le fond éditorial (sans bulle/médaillon pour un rendu moins « Canva »)
     cx, cy = W // 2, 446 * S
-    r_outer = 194 * S
-    r_groove = 172 * S
-    draw.ellipse(
-        [cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer],
-        fill=blend_color(accent, BG_COLOR, 0.085),
-        outline=blend_color(accent, BG_COLOR, 0.25),
-        width=3 * S,
-    )
-    draw.ellipse(
-        [cx - r_groove, cy - r_groove, cx + r_groove, cy + r_groove],
-        outline=blend_color(accent, BG_COLOR, 0.12),
-        width=2 * S,
-    )
 
     if logo_file:
         logo_path = safe_resolve_within(logos_dir, logo_file)
         if logo_path and os.path.exists(logo_path):
             try:
-                icon = prepare_icon(logo_path, max_size=278 * S)
+                icon = prepare_icon(logo_path, max_size=320 * S)
                 ix = cx - icon.width // 2
                 iy = cy - icon.height // 2
                 img.paste(icon, (ix, iy), icon)
