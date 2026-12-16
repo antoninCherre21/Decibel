@@ -5,12 +5,13 @@
         "badge": "50's",
         "sous_titre": "JUKEBOX • VINYLE 45T",
         "theme": "light",
-        "couleur_accent": "#C0392B",
+        "couleur_accent": "#B1342A",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "01_50s_rocknroll.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Rouge Jukebox"
     },
     {
         "id": 2,
@@ -18,12 +19,13 @@
         "badge": "60's",
         "sous_titre": "SWINGING SIXTIES • 45 TOURS",
         "theme": "light",
-        "couleur_accent": "#2980B9",
+        "couleur_accent": "#3680AB",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "02_60s_pop_vinyle.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Bleu Pétrole 60s"
     },
     {
         "id": 3,
@@ -31,12 +33,13 @@
         "badge": "70's",
         "sous_titre": "AMPLI À LAMPES • BOULE À FACETTES",
         "theme": "light",
-        "couleur_accent": "#E67E22",
+        "couleur_accent": "#E37C24",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "03_70s_rock_disco.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Orange Ampli"
     },
     {
         "id": 4,
@@ -44,12 +47,13 @@
         "badge": "80's",
         "sous_titre": "CASSETTE C-90 • SYNTHWAVE",
         "theme": "dark",
-        "couleur_accent": "#EC407A",
+        "couleur_accent": "#E6457A",
         "couleur_fond": "#12162D",
         "couleur_talon": "#0B0C10",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "04_80s_synth_k7.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Rose Néon 80s"
     },
     {
         "id": 5,
@@ -57,12 +61,13 @@
         "badge": "90's",
         "sous_titre": "BOOMBOX • HIP-HOP • CD",
         "theme": "light",
-        "couleur_accent": "#27AE60",
+        "couleur_accent": "#259B59",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "05_90s_golden_age.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Vert Boombox"
     },
     {
         "id": 6,
@@ -70,12 +75,13 @@
         "badge": "2000's",
         "sous_titre": "BALADEUR • POP & R'N'B",
         "theme": "light",
-        "couleur_accent": "#4287F5",
+        "couleur_accent": "#3D74C6",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "06_00s_mp3_club.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Bleu Baladeur"
     },
     {
         "id": 7,
@@ -83,12 +89,13 @@
         "badge": "2010's",
         "sous_titre": "PLATINES • FESTIVAL • STREAMING",
         "theme": "dark",
-        "couleur_accent": "#9B59B6",
+        "couleur_accent": "#9B64B8",
         "couleur_fond": "#12162D",
         "couleur_talon": "#0B0C10",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "07_10s_electro_live.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Violet Faisceau"
     },
     {
         "id": 8,
@@ -96,12 +103,13 @@
         "badge": "2020's",
         "sous_titre": "NÉON • STADE • NEXT GEN",
         "theme": "dark",
-        "couleur_accent": "#D4AF37",
+        "couleur_accent": "#D8B85C",
         "couleur_fond": "#0D0E14",
         "couleur_talon": "#161822",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "08_20s_nouvelle_scene.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Or Champagne"
     },
     {
         "id": 9,
@@ -109,12 +117,13 @@
         "badge": "GUITARE",
         "sous_titre": "ÉLECTRIQUE • ACOUSTIQUE • BASSE",
         "theme": "light",
-        "couleur_accent": "#E67E22",
+        "couleur_accent": "#D38B2C",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "09_instrument_cordes.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Ambre Sunburst"
     },
     {
         "id": 10,
@@ -122,12 +131,13 @@
         "badge": "PIANO",
         "sous_titre": "SOLFÈGE • TOUCHES • HARMONIE",
         "theme": "light",
-        "couleur_accent": "#27AE60",
+        "couleur_accent": "#1F8A5B",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "10_instrument_clavier.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Vert Jade"
     },
     {
         "id": 11,
@@ -135,12 +145,13 @@
         "badge": "JAZZ",
         "sous_titre": "SAXOPHONE • TROMPETTE • CLUB",
         "theme": "dark",
-        "couleur_accent": "#D4AF37",
+        "couleur_accent": "#C49A45",
         "couleur_fond": "#12162D",
         "couleur_talon": "#0B0C10",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "11_jazz_cuivres.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Laiton Jazz"
     },
     {
         "id": 12,
@@ -148,12 +159,13 @@
         "badge": "BATTERIE",
         "sous_titre": "PERCUSSIONS • GROOVE • BPM",
         "theme": "light",
-        "couleur_accent": "#E74C3C",
+        "couleur_accent": "#CE4B3C",
         "couleur_fond": "#FBFBF9",
         "couleur_talon": "#12162D",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "12_rythme_batterie.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Rouge Caisse Claire"
     },
     {
         "id": 13,
@@ -161,12 +173,13 @@
         "badge": "STUDIO",
         "sous_titre": "MICRO • CONSOLE • PRISE DE SON",
         "theme": "dark",
-        "couleur_accent": "#4287F5",
+        "couleur_accent": "#4A7EC2",
         "couleur_fond": "#12162D",
         "couleur_talon": "#0B0C10",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "13_studio_voix.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Bleu Console Studio"
     },
     {
         "id": 14,
@@ -174,12 +187,13 @@
         "badge": "VINYLE",
         "sous_titre": "PLATINES • MIX • SILLONS",
         "theme": "dark",
-        "couleur_accent": "#9B59B6",
+        "couleur_accent": "#8E4EC6",
         "couleur_fond": "#0D0E14",
         "couleur_talon": "#161822",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "14_dj_platines.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Pourpre Vinyle"
     },
     {
         "id": 15,
@@ -187,12 +201,13 @@
         "badge": "120 dB",
         "sous_titre": "VU-MÈTRE • SPECTRE • STEREO",
         "theme": "dark",
-        "couleur_accent": "#27AE60",
+        "couleur_accent": "#2E9E72",
         "couleur_fond": "#0D0E14",
         "couleur_talon": "#161822",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "15_decibelmetre.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Vert Onde Studio"
     },
     {
         "id": 16,
@@ -200,11 +215,124 @@
         "badge": "GOLD",
         "sous_titre": "PASS COLLECTOR • ALL ACCESS",
         "theme": "dark",
-        "couleur_accent": "#D4AF37",
+        "couleur_accent": "#C9A23F",
         "couleur_fond": "#0B0C10",
         "couleur_talon": "#161822",
-        "exemplaires": 3,
+        "exemplaires": 2,
         "illustration": "16_backstage_vip.png",
-        "mode_image": "illustration"
+        "mode_image": "illustration",
+        "nom_couleur": "Or Collector"
+    },
+    {
+        "id": 17,
+        "titre": "Disquaire & Bacs",
+        "badge": "33 TOURS",
+        "sous_titre": "BOUTIQUE • POCHETTES • DIGGING",
+        "theme": "light",
+        "couleur_accent": "#B64332",
+        "couleur_fond": "#FBFBF9",
+        "couleur_talon": "#12162D",
+        "exemplaires": 2,
+        "illustration": "17_disquaire_vinyles.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Terracotta Disquaire"
+    },
+    {
+        "id": 18,
+        "titre": "Orchestre",
+        "badge": "CLASSIQUE",
+        "sous_titre": "VIOLON • ARCHET • SYMPHONIE",
+        "theme": "light",
+        "couleur_accent": "#9E5834",
+        "couleur_fond": "#FBFBF9",
+        "couleur_talon": "#12162D",
+        "exemplaires": 2,
+        "illustration": "18_orchestre_violon.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Acajou Violon"
+    },
+    {
+        "id": 19,
+        "titre": "Synthé Modulaire",
+        "badge": "ANALOG",
+        "sous_titre": "PATCH • OSCILLATEUR • ÉLECTRO",
+        "theme": "dark",
+        "couleur_accent": "#3898D8",
+        "couleur_fond": "#12162D",
+        "couleur_talon": "#0B0C10",
+        "exemplaires": 2,
+        "illustration": "19_synthe_modulaire.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Cyan Modulaire"
+    },
+    {
+        "id": 20,
+        "titre": "Radio Vintage",
+        "badge": "ONDES FM",
+        "sous_titre": "POSTE À LAMPES • FRÉQUENCE",
+        "theme": "light",
+        "couleur_accent": "#2D8B8B",
+        "couleur_fond": "#FBFBF9",
+        "couleur_talon": "#12162D",
+        "exemplaires": 2,
+        "illustration": "20_radio_vintage.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Sarcelle Ondes FM"
+    },
+    {
+        "id": 21,
+        "titre": "Sound System",
+        "badge": "REGGAE",
+        "sous_titre": "MUR D'ENCEINTES • BASSES • DUB",
+        "theme": "light",
+        "couleur_accent": "#4F8A4B",
+        "couleur_fond": "#FBFBF9",
+        "couleur_talon": "#12162D",
+        "exemplaires": 2,
+        "illustration": "21_sound_system.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Vert Reggae Dub"
+    },
+    {
+        "id": 22,
+        "titre": "Opéra & Scène",
+        "badge": "ACOUSTIQUE",
+        "sous_titre": "BALCONS • SALLE MYTHIQUE",
+        "theme": "dark",
+        "couleur_accent": "#9E2B2B",
+        "couleur_fond": "#12162D",
+        "couleur_talon": "#0B0C10",
+        "exemplaires": 2,
+        "illustration": "22_opera_acoustique.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Rouge Velours Opéra"
+    },
+    {
+        "id": 23,
+        "titre": "Festival d'Été",
+        "badge": "OPEN AIR",
+        "sous_titre": "GRANDE SCÈNE • CRÉPUSCULE",
+        "theme": "dark",
+        "couleur_accent": "#E27246",
+        "couleur_fond": "#12162D",
+        "couleur_talon": "#0B0C10",
+        "exemplaires": 2,
+        "illustration": "23_festival_ete.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Mandarine Crépuscule"
+    },
+    {
+        "id": 24,
+        "titre": "Disque de Platine",
+        "badge": "PLATINE",
+        "sous_titre": "ÉDITION RARE • COLLECTOR",
+        "theme": "dark",
+        "couleur_accent": "#A3B1C2",
+        "couleur_fond": "#0D0E14",
+        "couleur_talon": "#161822",
+        "exemplaires": 2,
+        "illustration": "24_disque_platine.png",
+        "mode_image": "illustration",
+        "nom_couleur": "Argent Platine"
     }
 ]

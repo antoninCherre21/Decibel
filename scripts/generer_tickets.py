@@ -219,34 +219,43 @@ def extract_ampoule_clean(recto_chance_path):
 
 # ─── Primitives de dessin de ticket (encoches optiques + perforation) ────
 
-def draw_ticket_frame(draw, w, h, inset, notch_r, color, width):
+def draw_ticket_frame(draw, w, h, inset, notch_r, color, width, corner_r=0):
     """
-    Dessine un cadre de ticket avec encoches demi-lune optiques sur les bords gauche et droit,
-    tout en gardant un bord extérieur 100 % rectangulaire (découpe droite au massicot !).
+    Dessine un cadre de ticket avec encoches demi-lune optiques sur les bords gauche et droit
+    et coins extérieurs arrondis concentriques (pour épouser proprement un arrondisseur d'angles R3–R4 mm).
     """
     x0, y0 = inset, inset
     x1, y1 = w - inset, h - inset
     cy = h / 2.0
+    r = max(0, int(corner_r))
 
-    # Haut & bas
-    draw.line([(x0, y0), (x1, y0)], fill=color, width=width)
-    draw.line([(x0, y1), (x1, y1)], fill=color, width=width)
+    # Haut & bas (entre les arcs de coins)
+    draw.line([(x0 + r, y0), (x1 - r, y0)], fill=color, width=width)
+    draw.line([(x0 + r, y1), (x1 - r, y1)], fill=color, width=width)
 
     # Côté gauche (au-dessus et en dessous de l'encoche)
-    draw.line([(x0, y0), (x0, cy - notch_r)], fill=color, width=width)
-    draw.line([(x0, cy + notch_r), (x0, y1)], fill=color, width=width)
+    draw.line([(x0, y0 + r), (x0, cy - notch_r)], fill=color, width=width)
+    draw.line([(x0, cy + notch_r), (x0, y1 - r)], fill=color, width=width)
     draw.arc(
         [x0 - notch_r, cy - notch_r, x0 + notch_r, cy + notch_r],
         start=270, end=90, fill=color, width=width,
     )
 
     # Côté droit (au-dessus et en dessous de l'encoche)
-    draw.line([(x1, y0), (x1, cy - notch_r)], fill=color, width=width)
-    draw.line([(x1, cy + notch_r), (x1, y1)], fill=color, width=width)
+    draw.line([(x1, y0 + r), (x1, cy - notch_r)], fill=color, width=width)
+    draw.line([(x1, cy + notch_r), (x1, y1 - r)], fill=color, width=width)
     draw.arc(
         [x1 - notch_r, cy - notch_r, x1 + notch_r, cy + notch_r],
         start=90, end=270, fill=color, width=width,
     )
+
+    # 4 coins arrondis concentriques
+    if r > 0:
+        d = 2 * r
+        draw.arc([x0, y0, x0 + d, y0 + d], start=180, end=270, fill=color, width=width)
+        draw.arc([x1 - d, y0, x1, y0 + d], start=270, end=360, fill=color, width=width)
+        draw.arc([x1 - d, y1 - d, x1, y1], start=0, end=90, fill=color, width=width)
+        draw.arc([x0, y1 - d, x0 + d, y1], start=90, end=180, fill=color, width=width)
 
 
 def draw_dashed_vline(draw, x, y0, y1, color, width=4, dash=14, gap=14):
@@ -271,13 +280,14 @@ def render_ticket_recto(fonts_dir, ampoule_img, serial_text="N° 01", scale=2):
         c = (24, 26, 33, 255) if i % 2 == 0 else (18, 20, 26, 255)
         draw.ellipse([cx_v - r, cy_v - r, cx_v + r, cy_v + r], outline=c, width=max(1, S))
 
-    # 2. Cadre double filet à encoches optiques
+    # 2. Cadre double filet doré & blanc à encoches optiques + coins arrondis concentriques (Recto V3)
     inset = int(26 * S)
     notch_r = int(34 * S)
-    draw_ticket_frame(draw, W, H, inset, notch_r, GOLD_MAIN, width=max(2, int(3 * S)))
-    draw_ticket_frame(draw, W, H, inset + int(8 * S), notch_r + int(7 * S), (245, 245, 247, 55), width=max(1, S))
+    corner_r = int(20 * S)
+    draw_ticket_frame(draw, W, H, inset, notch_r, GOLD_MAIN, width=max(2, int(3 * S)), corner_r=corner_r)
+    draw_ticket_frame(draw, W, H, inset + int(8 * S), notch_r + int(7 * S), (245, 245, 247, 55), width=max(1, S), corner_r=max(0, corner_r - int(6 * S)))
 
-    # 3. Perforation du talon droit
+    # 3. Perforation verticale du talon droit
     stub_x = int(W * 0.755)
     draw_dashed_vline(draw, stub_x, inset + 4 * S, H - inset - 4 * S, GOLD_MAIN, width=max(2, int(2.2 * S)), dash=8 * S, gap=8 * S)
     r_dot = int(5 * S)
@@ -377,13 +387,11 @@ def render_ticket_verso(ticket, fonts_dir, illus_dir, serial_text="N° 01", scal
     img = Image.new("RGBA", (W, H), bg_color + (255,))
     draw = ImageDraw.Draw(img)
 
-    inset = int(26 * S)
-    notch_r = int(34 * S)
     stub_x = int(W * 0.755)
 
-    # 1. Zone principale (illustration plein cadre dans la zone gauche, ou maquette élégante si absente)
-    art_x0, art_y0 = inset + int(6 * S), inset + int(6 * S)
-    art_x1, art_y1 = stub_x - int(6 * S), H - inset - int(6 * S)
+    # 1. Zone principale PLEIN BORD (0 -> stub_x, 0 -> H) : la carte EST le ticket (zéro marge blanche extérieure !)
+    art_x0, art_y0 = 0, 0
+    art_x1, art_y1 = stub_x, H
     art_w, art_h = art_x1 - art_x0, art_y1 - art_y0
 
     if has_illus:
@@ -391,41 +399,60 @@ def render_ticket_verso(ticket, fonts_dir, illus_dir, serial_text="N° 01", scal
         fitted = ImageOps.fit(src, (art_w, art_h), method=Image.Resampling.LANCZOS)
         img.alpha_composite(fitted, (art_x0, art_y0))
 
-        # Bandeau dégradé léger en bas de l'illustration pour garantir la lisibilité du titre si présent
+        # Titre & sous-titre éditoriaux adaptés automatiquement à la luminosité du bas-gauche de l'illustration
         titre = str(ticket.get("titre", "")).strip()
         if titre and ticket.get("afficher_titre_sur_image", True):
-            scrim_h = int(art_h * 0.34)
-            scrim = Image.new("RGBA", (art_w, scrim_h), (0, 0, 0, 0))
-            spx = scrim.load()
-            for y in range(scrim_h):
-                a = int(205 * ((y / max(1, scrim_h - 1)) ** 1.35))
-                for x in range(art_w):
-                    spx[x, y] = (11, 12, 16, a)
-            img.alpha_composite(scrim, (art_x0, art_y1 - scrim_h))
+            sample_box = fitted.crop((0, int(art_h * 0.72), int(art_w * 0.62), art_h)).convert("L")
+            avg_lum = sum(sample_box.getdata()) / max(1, sample_box.width * sample_box.height)
 
-            font_title = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(30 * S))
-            font_sub = load_font(fonts_dir, "PlusJakartaSans-SemiBold.ttf", int(12.5 * S))
-            draw.text((art_x0 + int(22 * S), art_y1 - int(68 * S)), titre, font=font_title, fill=(248, 248, 250))
+            font_title = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(32 * S))
+            font_sub = load_font(fonts_dir, "PlusJakartaSans-Bold.ttf", int(13 * S))
+
+            if avg_lum > 170:
+                # Fond bas clair (papier crème) : zéro voile gris sale, typo encre bleu nuit + sous-titre couleur d'accent !
+                scrim_h = int(art_h * 0.30)
+                scrim = Image.new("RGBA", (art_w, scrim_h), (0, 0, 0, 0))
+                spx = scrim.load()
+                for y in range(scrim_h):
+                    a = int(165 * ((y / max(1, scrim_h - 1)) ** 1.6))
+                    for x in range(art_w):
+                        spx[x, y] = (bg_color[0], bg_color[1], bg_color[2], a)
+                img.alpha_composite(scrim, (art_x0, art_y1 - scrim_h))
+                title_fill = NAVY_DARK
+                sub_fill = accent
+            else:
+                # Fond bas sombre : voile doux sombre + typo blanche & sous-titre doré
+                scrim_h = int(art_h * 0.34)
+                scrim = Image.new("RGBA", (art_w, scrim_h), (0, 0, 0, 0))
+                spx = scrim.load()
+                for y in range(scrim_h):
+                    a = int(195 * ((y / max(1, scrim_h - 1)) ** 1.4))
+                    for x in range(art_w):
+                        spx[x, y] = (11, 12, 16, a)
+                img.alpha_composite(scrim, (art_x0, art_y1 - scrim_h))
+                title_fill = (248, 248, 250)
+                sub_fill = GOLD_LIGHT
+
+            # Marge de sécurité confortable (36 px = ~3 mm) pour ne jamais approcher le bord de coupe / arrondi
+            draw.text((int(38 * S), art_y1 - int(84 * S)), titre, font=font_title, fill=title_fill)
             sous_titre = str(ticket.get("sous_titre", "")).strip()
             if sous_titre:
-                draw.text((art_x0 + int(24 * S), art_y1 - int(30 * S)), sous_titre, font=font_sub, fill=GOLD_LIGHT)
+                draw.text((int(40 * S), art_y1 - int(44 * S)), sous_titre, font=font_sub, fill=sub_fill)
     else:
         # Aperçu maquette propre en attendant l'illustration
         soft_tint = blend(accent, bg_color, 0.10 if theme == "light" else 0.16)
-        draw.rounded_rectangle([art_x0 + 18 * S, art_y0 + 18 * S, art_x1 - 18 * S, art_y1 - 18 * S], radius=16 * S, fill=soft_tint, outline=blend(accent, bg_color, 0.40), width=max(2, int(2 * S)))
+        draw.rounded_rectangle([int(32 * S), int(32 * S), art_x1 - int(24 * S), art_y1 - int(32 * S)], radius=16 * S, fill=soft_tint, outline=blend(accent, bg_color, 0.40), width=max(2, int(2 * S)))
 
-        # Pastille badge
         badge = str(ticket.get("badge", f"#{ticket['id']:02d}")).strip().upper()
         font_badge = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(15 * S))
         bw, bh = measure_text(draw, badge, font_badge)
         pw = max(int(96 * S), bw + int(42 * S))
         ph = int(34 * S)
-        bx0 = art_x0 + int(42 * S)
-        by0 = art_y0 + int(40 * S)
+        bx0 = int(56 * S)
+        by0 = int(56 * S)
         draw.rounded_rectangle([bx0, by0, bx0 + pw, by0 + ph], radius=ph // 2, fill=accent)
         draw_spaced_centered(draw, badge, font_badge, bx0 + pw / 2, by0 + int(7 * S), (255, 255, 255), tracking=int(2 * S))
 
-        # Titre & sous-titre
         titre = str(ticket.get("titre", f"Ticket {ticket['id']}")).strip()
         sous_titre = str(ticket.get("sous_titre", "")).strip()
         font_title = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(42 * S))
@@ -436,54 +463,95 @@ def render_ticket_verso(ticket, fonts_dir, illus_dir, serial_text="N° 01", scal
         if sous_titre:
             draw.text((bx0, by0 + int(118 * S)), sous_titre, font=font_sub, fill=accent)
 
-        # Filet décoratif + indication du nom de fichier attendu
-        draw.line([(bx0, art_y1 - int(66 * S)), (art_x1 - int(42 * S), art_y1 - int(66 * S))], fill=blend(ink_main, bg_color, 0.16), width=max(1, S))
+        draw.line([(bx0, art_y1 - int(78 * S)), (art_x1 - int(48 * S), art_y1 - int(78 * S))], fill=blend(ink_main, bg_color, 0.16), width=max(1, S))
         hint = f"Illustration attendue : img/Tickets/illustrations/{illus_name}" if illus_name else "Zone d'illustration"
-        draw.text((bx0, art_y1 - int(52 * S)), hint, font=font_hint, fill=ink_sub)
+        draw.text((bx0, art_y1 - int(64 * S)), hint, font=font_hint, fill=ink_sub)
 
-    # 2. Fond du talon droit
+    # 2. Fond du talon droit PLEIN BORD (fines rayures ton-sur-ton façon papier billet collector)
     draw.rectangle([stub_x, 0, W, H], fill=talon_bg)
+    stripe_color = blend((255, 255, 255), talon_bg, 0.045) if sum(talon_bg) < 380 else blend(NAVY_DARK, talon_bg, 0.05)
+    for sx in range(stub_x + int(8 * S), W, int(10 * S)):
+        draw.line([(sx, 0), (sx, H)], fill=stripe_color, width=max(1, S))
 
-    # 3. Cadres optiques (gauche sur fond principal + droit sur talon)
-    frame_left_color = NAVY_DARK if theme == "light" else GOLD_MAIN
-    draw_ticket_frame(draw, W, H, inset, notch_r, frame_left_color, width=max(2, int(3 * S)))
+    # Bandeau couleur d'accent plein bord tout en haut du talon
+    draw.rectangle([stub_x, 0, W, int(20 * S)], fill=accent)
 
-    # Reprise du cadre côté talon en doré/accent pour un contraste propre
-    talon_frame_color = GOLD_LIGHT if sum(talon_bg) < 380 else NAVY_DARK
-    x1, y0, y1 = W - inset, inset, H - inset
-    cy = H / 2.0
-    w_line = max(2, int(3 * S))
-    draw.line([(stub_x, y0), (x1, y0)], fill=talon_frame_color, width=w_line)
-    draw.line([(stub_x, y1), (x1, y1)], fill=talon_frame_color, width=w_line)
-    draw.line([(x1, y0), (x1, cy - notch_r)], fill=talon_frame_color, width=w_line)
-    draw.line([(x1, cy + notch_r), (x1, y1)], fill=talon_frame_color, width=w_line)
-    draw.arc([x1 - notch_r, cy - notch_r, x1 + notch_r, cy + notch_r], start=90, end=270, fill=talon_frame_color, width=w_line)
+    # Ligne de micro-perforation verticale bord à bord (sépare le corps illustré du talon)
+    draw_dashed_vline(draw, stub_x, 0, H, accent, width=max(2, int(2.6 * S)), dash=9 * S, gap=8 * S)
 
-    # Ligne de micro-perforation
-    draw_dashed_vline(draw, stub_x, inset + 4 * S, H - inset - 4 * S, accent, width=max(2, int(2.5 * S)), dash=8 * S, gap=8 * S)
+    # 3. Contenu éditorial du talon droit (centré sur toute la largeur du talon, zéro encoche gênante !)
+    talon_pad = int(20 * S)
+    usable_left = stub_x + talon_pad
+    usable_right = W - talon_pad
+    talon_cx = (usable_left + usable_right) / 2.0
+    usable_w = usable_right - usable_left
 
-    # 4. Contenu du talon droit (DECIBEL + Badge + Numéro de série)
-    talon_cx = stub_x + int((W - inset - notch_r - stub_x) * 0.56)
-    talon_ink = (245, 245, 247) if sum(talon_bg) < 380 else NAVY_DARK
+    is_dark_talon = sum(talon_bg) < 380
+    talon_ink = (245, 245, 247) if is_dark_talon else NAVY_DARK
+    talon_muted = (158, 162, 178) if is_dark_talon else TEXT_MUTED_LIGHT
+    talon_frame_color = GOLD_LIGHT if is_dark_talon else NAVY_DARK
+    hairline_col = blend(talon_frame_color, talon_bg, 0.35)
 
-    font_decibel = load_font(fonts_dir, "COOPBL.TTF", int(24 * S))
+    # 3a. En-tête marque : DECIBEL + micro-mention COLLECTOR
+    font_decibel = load_font(fonts_dir, "COOPBL.TTF", int(23 * S))
     dw, _ = measure_text(draw, "DECIBEL", font_decibel)
-    draw.text((talon_cx - dw / 2, int(H * 0.20)), "DECIBEL", font=font_decibel, fill=talon_ink)
+    draw.text((talon_cx - dw / 2, int(H * 0.125)), "DECIBEL", font=font_decibel, fill=talon_ink)
 
+    font_micro = load_font(fonts_dir, "PlusJakartaSans-Bold.ttf", int(10 * S))
+    draw_spaced_centered(draw, "COLLECTOR", font_micro, talon_cx, int(H * 0.215), talon_muted, tracking=int(2.8 * S))
+
+    # Filet séparateur haut avec losange central
+    sep1_y = int(H * 0.285)
+    draw.line([(usable_left + int(4 * S), sep1_y), (talon_cx - int(8 * S), sep1_y)], fill=hairline_col, width=max(1, S))
+    draw.line([(talon_cx + int(8 * S), sep1_y), (usable_right - int(4 * S), sep1_y)], fill=hairline_col, width=max(1, S))
+    d_r = int(3.5 * S)
+    draw.polygon([(talon_cx, sep1_y - d_r), (talon_cx + d_r, sep1_y), (talon_cx, sep1_y + d_r), (talon_cx - d_r, sep1_y)], fill=accent)
+
+    # 3b. Cartouche typographique central (badge auto-dimensionné + double filet accent + mini onde)
     badge_txt = str(ticket.get("badge", "BONUS")).strip().upper()
-    font_tbadge = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(14 * S))
-    tbw, _ = measure_text(draw, badge_txt, font_tbadge)
-    pill_w = min(int(114 * S), max(int(86 * S), tbw + int(28 * S)))
-    pill_h = int(34 * S)
-    px0 = int(talon_cx - pill_w / 2)
-    py0 = int(H * 0.455)
-    draw.rounded_rectangle([px0, py0, px0 + pill_w, py0 + pill_h], radius=int(8 * S), fill=accent)
-    draw_spaced_centered(draw, badge_txt, font_tbadge, talon_cx, py0 + int(8 * S), (255, 255, 255), tracking=int(1.5 * S))
+    badge_size = int(30 * S)
+    while badge_size > int(14 * S):
+        font_hero = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", badge_size)
+        bw_h, bh_h = measure_text(draw, badge_txt, font_hero)
+        if bw_h <= usable_w - int(8 * S):
+            break
+        badge_size -= int(2 * S)
+    else:
+        font_hero = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(14 * S))
+        bw_h, bh_h = measure_text(draw, badge_txt, font_hero)
+
+    rule_w = min(usable_w - int(10 * S), max(bw_h + int(16 * S), int(76 * S)))
+    badge_cy = int(H * 0.455)
+    draw.rectangle([talon_cx - rule_w / 2, badge_cy - int(29 * S), talon_cx + rule_w / 2, badge_cy - int(26 * S)], fill=accent)
+    draw.text((talon_cx - bw_h / 2, badge_cy - bh_h / 2 - int(3 * S)), badge_txt, font=font_hero, fill=talon_ink)
+    draw.rectangle([talon_cx - rule_w / 2, badge_cy + int(23 * S), talon_cx + rule_w / 2, badge_cy + int(26 * S)], fill=accent)
+
+    # Mini spectre sonore graphique sous le badge
+    mini_bars = [10, 18, 26, 16, 30, 22, 14, 24, 12]
+    bar_w_px = int(5 * S)
+    bar_gap = int(5 * S)
+    total_bars_w = len(mini_bars) * bar_w_px + (len(mini_bars) - 1) * bar_gap
+    bx_start = talon_cx - total_bars_w / 2.0
+    wave_base_y = int(H * 0.625)
+    for idx, bh_bar in enumerate(mini_bars):
+        bx = bx_start + idx * (bar_w_px + bar_gap)
+        bh_s = int(bh_bar * 0.78 * S)
+        b_col = accent if idx % 2 == 0 else GOLD_LIGHT
+        draw.rounded_rectangle(
+            [bx, wave_base_y - bh_s // 2, bx + bar_w_px, wave_base_y + bh_s // 2],
+            radius=bar_w_px // 2,
+            fill=b_col,
+        )
+
+    # Filet séparateur bas + zone SÉRIE
+    sep2_y = int(H * 0.72)
+    draw.line([(usable_left + int(4 * S), sep2_y), (usable_right - int(4 * S), sep2_y)], fill=hairline_col, width=max(1, S))
+    draw_spaced_centered(draw, "SÉRIE", font_micro, talon_cx, int(H * 0.748), talon_muted, tracking=int(2.8 * S))
 
     if serial_text:
-        font_ser = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(20 * S))
+        font_ser = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(22 * S))
         sw_t, _ = measure_text(draw, serial_text, font_ser)
-        draw.text((talon_cx - sw_t / 2, int(H * 0.72)), serial_text, font=font_ser, fill=GOLD_LIGHT)
+        draw.text((talon_cx - sw_t / 2, int(H * 0.80)), serial_text, font=font_ser, fill=GOLD_LIGHT)
 
     out = img.convert("RGB")
     if scale > 1:
@@ -521,12 +589,44 @@ def draw_crop_marks(
                 draw.line([(x0, y), (x1, y)], fill=color, width=2)
 
 
-def generate_planches(paths, ticket_pairs):
+def stamp_recto_serial(recto_rgb, fonts_dir, serial_text):
+    """Tamponne le numéro de série (ex. 'N° 01') en mémoire sur une copie du recto de base."""
+    if not serial_text:
+        return recto_rgb
+    S = 2
+    W, H = TICKET_W * S, TICKET_H * S
+    stub_x = int(W * 0.755)
+    canvas = recto_rgb.resize((W, H), Image.Resampling.LANCZOS).convert("RGBA")
+    font_num = load_font(fonts_dir, "PlusJakartaSans-Bold.ttf", int(16 * S))
+    draw_rotated_text(canvas, serial_text, font_num, stub_x + int(118 * S), H / 2, GOLD_LIGHT, angle=90, tracking=int(2.2 * S))
+    return canvas.convert("RGB").resize((TICKET_W, TICKET_H), Image.Resampling.LANCZOS)
+
+
+def stamp_verso_serial(verso_rgb, fonts_dir, serial_text):
+    """Tamponne le numéro de série (ex. 'N° 01') en mémoire dans la zone dédiée du talon droit."""
+    if not serial_text:
+        return verso_rgb
+    S = 2
+    W, H = TICKET_W * S, TICKET_H * S
+    stub_x = int(W * 0.755)
+    talon_pad = int(20 * S)
+    talon_cx = ((stub_x + talon_pad) + (W - talon_pad)) / 2.0
+
+    canvas = verso_rgb.resize((W, H), Image.Resampling.LANCZOS).convert("RGB")
+    draw = ImageDraw.Draw(canvas)
+    font_ser = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(22 * S))
+    sw_t, _ = measure_text(draw, serial_text, font_ser)
+    draw.text((talon_cx - sw_t / 2, int(H * 0.80)), serial_text, font=font_ser, fill=GOLD_LIGHT)
+    return canvas.resize((TICKET_W, TICKET_H), Image.Resampling.LANCZOS)
+
+
+def generate_planches(paths, recto_path, ticket_entries, fonts_dir, use_serial=True):
     """
     Assemble les tickets en planches A4 Paysage 300 DPI (12 tickets/page, 3 × 4),
-    avec fond perdu recto/verso, miroir horizontal du verso et traits de coupe au massicot.
+    avec numérotation à la volée en mémoire, fond perdu recto/verso, miroir horizontal
+    et traits de coupe au massicot.
     """
-    if not ticket_pairs:
+    if not ticket_entries:
         return
 
     planches_dir = paths["planches_tickets"]
@@ -567,11 +667,26 @@ def generate_planches(paths, ticket_pairs):
         for row in range(TICKETS_PER_COL - 1)
     ]
 
+    # Charger une seule fois le recto de base et mettre en cache chaque verso unique
+    base_recto = Image.open(recto_path).convert("RGB")
+    if base_recto.size != (TICKET_W, TICKET_H):
+        base_recto = base_recto.resize((TICKET_W, TICKET_H), Image.Resampling.LANCZOS)
+
+    verso_cache = {}
+
+    def get_verso_base(v_path):
+        if v_path not in verso_cache:
+            img_v = Image.open(v_path).convert("RGB")
+            if img_v.size != (TICKET_W, TICKET_H):
+                img_v = img_v.resize((TICKET_W, TICKET_H), Image.Resampling.LANCZOS)
+            verso_cache[v_path] = img_v
+        return verso_cache[v_path]
+
     print(f"-> Génération des planches A4 ({TICKETS_PER_PAGE} tickets/page, format {TICKET_W_MM:.0f}×{TICKET_H_MM:.0f} mm)...")
     planche_num = 1
 
-    for i in range(0, len(ticket_pairs), TICKETS_PER_PAGE):
-        chunk = ticket_pairs[i:i + TICKETS_PER_PAGE]
+    for i in range(0, len(ticket_entries), TICKETS_PER_PAGE):
+        chunk = ticket_entries[i:i + TICKETS_PER_PAGE]
         planche_name = f"planche_tickets_{planche_num:03d}.pdf"
 
         # --- PAGE RECTO ---
@@ -584,9 +699,8 @@ def generate_planches(paths, ticket_pairs):
             x = margin_x + col * (TICKET_W + spacing)
             y = margin_y + row * (TICKET_H + spacing)
 
-            r_img = Image.open(entry["recto"]).convert("RGB")
-            if r_img.size != (TICKET_W, TICKET_H):
-                r_img = r_img.resize((TICKET_W, TICKET_H), Image.Resampling.LANCZOS)
+            serial_str = f"N° {entry['serial']:02d}" if use_serial else ""
+            r_img = stamp_recto_serial(base_recto, fonts_dir, serial_str)
 
             draw_r.rectangle(
                 [x - border_out_recto, y - border_out_recto, x + TICKET_W + border_out_recto, y + TICKET_H + border_out_recto],
@@ -609,9 +723,8 @@ def generate_planches(paths, ticket_pairs):
             x = margin_x + col_verso * (TICKET_W + spacing)
             y = margin_y + row_recto * (TICKET_H + spacing)
 
-            v_img = Image.open(entry["verso"]).convert("RGB")
-            if v_img.size != (TICKET_W, TICKET_H):
-                v_img = v_img.resize((TICKET_W, TICKET_H), Image.Resampling.LANCZOS)
+            serial_str = f"N° {entry['serial']:02d}" if (use_serial and entry["stamp_verso_serial"]) else ""
+            v_img = stamp_verso_serial(get_verso_base(entry["verso"]), fonts_dir, serial_str)
 
             # Fond perdu verso : couleur de fond principale à gauche, couleur de talon à droite
             bg_left = entry["bg_color"]
@@ -691,61 +804,68 @@ def main():
         print(f"❌ Aucune donnée trouvée dans {db_path}.")
         sys.exit(1)
 
+    # Nettoyer les anciens PNG générés dans exports/tickets/ pour éviter tout résidu ou doublon
+    for f in os.listdir(out_dir):
+        if f.endswith(".png") and (f.startswith("recto_ticket") or f.startswith("verso_ticket")):
+            try:
+                os.remove(os.path.join(out_dir, f))
+            except OSError:
+                pass
+
     print("-> Extraction propre de l'ampoule-casque Décibel...")
     ampoule_img = extract_ampoule_clean(recto_chance_path)
 
-    # Si --no-serial, on ne génère le recto qu'une seule fois
-    shared_recto_path = None
-    if args.no_serial:
-        shared_recto_path = os.path.join(out_dir, "recto_ticket_universel.png")
-        render_ticket_recto(fonts_dir, ampoule_img, serial_text="").save(shared_recto_path)
+    # 1 seul fichier Recto de base (sans numéro gravé — la numérotation se fait à la volée sur les planches)
+    recto_base_path = os.path.join(out_dir, "recto_ticket.png")
+    render_ticket_recto(fonts_dir, ampoule_img, serial_text="").save(recto_base_path)
 
-    ticket_pairs = []
+    DEFAULT_COPIES = 3
+    ticket_entries = []
     serial_counter = 1
     found_illus = 0
 
-    print(f"-> Génération des tickets depuis {os.path.basename(db_path)}...")
+    print(f"-> Génération des modèles uniques depuis {os.path.basename(db_path)}...")
     for ticket in tickets_data:
         tid = int(ticket["id"])
-        copies = max(0, int(ticket.get("exemplaires", 1)))
+        copies = max(0, int(ticket.get("exemplaires", DEFAULT_COPIES)))
         if copies == 0:
             continue
 
+        mode_image = str(ticket.get("mode_image", "illustration")).strip().lower()
         illus_name = str(ticket.get("illustration", "")).strip()
         illus_path = safe_resolve_within(illus_dir, illus_name) if illus_name else ""
-        if illus_path and os.path.exists(illus_path):
+        has_illus = bool(illus_path and os.path.exists(illus_path))
+        if has_illus:
             found_illus += 1
 
         talon_color = hex_to_rgb(ticket.get("couleur_talon"), NAVY_DARK)
 
-        for copy_idx in range(copies):
-            serial_str = "" if args.no_serial else f"N° {serial_counter:02d}"
+        # 1 seul fichier Verso par modèle unique (sans doublon sur le disque !)
+        verso_img, bg_color = render_ticket_verso(ticket, fonts_dir, illus_dir, serial_text="")
+        verso_path = os.path.join(out_dir, f"verso_ticket_{tid:03d}.png")
+        verso_img.save(verso_path)
 
-            if args.no_serial:
-                recto_path = shared_recto_path
-            else:
-                recto_path = os.path.join(out_dir, f"recto_ticket_{serial_counter:03d}.png")
-                render_ticket_recto(fonts_dir, ampoule_img, serial_text=serial_str).save(recto_path)
+        # On ne tamponne pas le N° sur un verso "complet" déjà illustré de bout en bout
+        stamp_verso = not (mode_image == "complet" and has_illus)
 
-            verso_img, bg_color = render_ticket_verso(ticket, fonts_dir, illus_dir, serial_text=serial_str)
-            verso_path = os.path.join(out_dir, f"verso_ticket_{serial_counter:03d}_id{tid:02d}.png")
-            verso_img.save(verso_path)
-
-            ticket_pairs.append({
-                "recto": recto_path,
+        for _ in range(copies):
+            ticket_entries.append({
                 "verso": verso_path,
                 "bg_color": bg_color,
                 "talon_color": talon_color,
+                "serial": serial_counter,
+                "stamp_verso_serial": stamp_verso,
             })
             serial_counter += 1
 
     print(
-        f"✅ {len(tickets_data)} modèles traités ({len(ticket_pairs)} tickets au total, "
+        f"✅ 1 recto + {len(tickets_data)} versos uniques générés "
+        f"({len(ticket_entries)} tickets au total sur les planches, "
         f"{found_illus}/{len(tickets_data)} illustrations personnalisées détectées)."
     )
 
     if not args.skip_planches:
-        generate_planches(paths, ticket_pairs)
+        generate_planches(paths, recto_base_path, ticket_entries, fonts_dir, use_serial=not args.no_serial)
 
     print(f"\n🎉 Terminé ! Planches prêtes dans : {paths['planches_tickets']}")
 
