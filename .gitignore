@@ -17,6 +17,7 @@ modes/*/exports/cartes/
 modes/*/exports/cartes_chances/
 modes/*/exports/tickets/
 modes/*/cartes_chances/
+modes/*/exports/planches/*.pdf
 modes/*/exports/planches/extraits/*.pdf
 modes/*/exports/planches/chances/*.pdf
 modes/*/exports/planches/tickets/*.pdf
