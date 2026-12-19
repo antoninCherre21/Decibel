@@ -1,4 +1,5 @@
 from PIL import Image, ImageDraw, ImageFont
+import math
 import os
 import re
 from utils import get_mode_arg, get_paths, load_json, safe_resolve_within
@@ -60,8 +61,8 @@ def get_fitted_title_font(draw, text, fonts_dir, base_size, max_width, min_size=
     return load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", min_size)
 
 
-def prepare_icon(logo_path, max_size):
-    """Rend le fond blanc transparent avec antialiasing doux et recadre automatiquement l'icône."""
+def prepare_icon(logo_path, target_size, max_w=None, max_h=None):
+    """Rend le fond blanc transparent, recadre l'icône et normalise sa superficie visuelle (W×H ≈ constante)."""
     img = Image.open(logo_path).convert("RGBA")
     pixels = img.load()
     w, h = img.size
@@ -79,8 +80,19 @@ def prepare_icon(logo_path, max_size):
     if bbox:
         img = img.crop(bbox)
 
-    img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
-    return img
+    cw, ch = img.size
+    if cw == 0 or ch == 0:
+        return img
+
+    max_w = max_w or target_size
+    max_h = max_h or target_size
+    target_area = float(target_size * target_size)
+    scale_factor = math.sqrt(target_area / float(cw * ch))
+    scale_factor = min(scale_factor, max_w / float(cw), max_h / float(ch))
+
+    new_w = max(1, int(round(cw * scale_factor)))
+    new_h = max(1, int(round(ch * scale_factor)))
+    return img.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
 
 def normalize_french_punctuation(text):
@@ -316,7 +328,7 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
         logo_path = safe_resolve_within(logos_dir, logo_file)
         if logo_path and os.path.exists(logo_path):
             try:
-                icon = prepare_icon(logo_path, max_size=320 * S)
+                icon = prepare_icon(logo_path, target_size=310 * S, max_w=460 * S, max_h=335 * S)
                 ix = cx - icon.width // 2
                 iy = cy - icon.height // 2
                 img.paste(icon, (ix, iy), icon)

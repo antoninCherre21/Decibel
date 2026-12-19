@@ -49,7 +49,7 @@
     },
     {
         "id": 7,
-        "titre": "Joker Bonus",
+        "titre": "Oreille d'Or",
         "type": "bonus",
         "exemplaires": 2,
         "description": "Vous connaissez ce son par cœur ? Donnez l'artiste et le titre exacts pour valider l'Extrait sur votre frise !",
@@ -188,7 +188,7 @@
         "titre": "Marge de Sécurité",
         "type": "bonus",
         "exemplaires": 2,
-        "description": "Vous hésitez à un cheveu près ? Une marge d'erreur de 2 ans est tolérée pour valider votre Extrait !",
+        "description": "Vous avez l'époque en tête ? Annoncez un intervalle de 5 ans pour valider l'Extrait sur votre frise !",
         "logo": "24_marge_securite.png"
     }
 ]
