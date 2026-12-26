@@ -32,14 +32,15 @@
     const CLIP5_LIMIT_SECONDS = 5.0;
     const STUTTER_ON_MS = 1000;
     const STUTTER_OFF_MS = 850;
-    const DEFAULT_MYSTERY_HINT = "Écoutez l'extrait… la réponse s'affichera à la fin.";
+    const DEFAULT_MYSTERY_HINT = "Écoutez l'extrait, puis affichez la réponse quand vous êtes prêts.";
+    const ENDED_MYSTERY_HINT = 'Extrait terminé — affichez la réponse quand vous êtes prêts.';
     const CLIP5_FINISHED_HINT = '5 secondes écoulées — affichez la réponse quand vous êtes prêts.';
     const CHANCE_EFFECT_ORDER = ['fast', 'slow', 'clip5', 'stutter'];
     const CHANCE_EFFECT_LABELS = {
         fast: 'Avance Rapide (×2)',
-        slow: 'Ralenti (×0.5)',
-        clip5: 'Silence Radio (5 s)',
-        stutter: 'Grésillement (Haché)'
+        slow: 'Vinyle Fatigué (×0,5)',
+        clip5: "Chrono 5'' (5 s)",
+        stutter: 'Sous le Tunnel (Haché)'
     };
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -694,9 +695,9 @@
             applyPlaybackRate(audioEl);
             if (activeEffects.clip5 && audioEl.currentTime >= CLIP5_LIMIT_SECONDS) {
                 audioEl.currentTime = 0;
-                if (mysteryHint) {
-                    mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
-                }
+            }
+            if (mysteryHint) {
+                mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
             }
             setPlayingState(true);
             startClip5Watcher(audioEl);
@@ -717,8 +718,8 @@
             setPlayingState(false);
             const effectiveDuration = getEffectiveDuration(audioEl);
             updateSeekVisual(effectiveDuration, effectiveDuration);
-            if (!isRevealed) {
-                setRevealed(true);
+            if (!isRevealed && mysteryHint) {
+                mysteryHint.textContent = ENDED_MYSTERY_HINT;
             }
         });
 

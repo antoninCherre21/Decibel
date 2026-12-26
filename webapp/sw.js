@@ -1,4 +1,4 @@
-const CACHE_NAME = 'decibel-pwa-cache-v9';
+const CACHE_NAME = 'decibel-pwa-cache-v11';
 const RELATIVE_STATIC_ASSETS = [
   '../index.html',
   'scanner.html',
@@ -10,7 +10,11 @@ const RELATIVE_STATIC_ASSETS = [
   'scanner.js',
   'vendor/html5-qrcode.min.js',
   'manifest.json',
-  'img/LOGO.png'
+  'img/LOGO.png',
+  '../modes/music/img/logos_cartesChances/12_avance_rapide.png',
+  '../modes/music/img/logos_cartesChances/19_vinyle_fatigue.png',
+  '../modes/music/img/logos_cartesChances/13_chrono_5s.png',
+  '../modes/music/img/logos_cartesChances/20_sous_le_tunnel.png'
 ];
 
 function resolveStaticAssets() {
