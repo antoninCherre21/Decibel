@@ -1,4 +1,4 @@
-const CACHE_NAME = 'decibel-pwa-cache-v20';
+const CACHE_NAME = 'decibel-pwa-cache-v21';
 const RELATIVE_STATIC_ASSETS = [
   '../index.html',
   'scanner.html',
@@ -11,6 +11,7 @@ const RELATIVE_STATIC_ASSETS = [
   'vendor/html5-qrcode.min.js',
   'manifest.json',
   'img/LOGO.png',
+  'audio/radio_static.wav',
   '../modes/music/img/logos_cartesChances/12_avance_rapide.png',
   '../modes/music/img/logos_cartesChances/19_vinyle_fatigue.png',
   '../modes/music/img/logos_cartesChances/13_chrono_5s.png',

@@ -80,9 +80,11 @@
     let isEffectBypassed = false;
     let clip5WatchIntervalId = null;
     let stutterTimerId = null;
+    const RADIO_STATIC_URL = 'audio/radio_static.wav';
     let radioAudioCtx = null;
     let radioStaticGain = null;
     let radioStaticSource = null;
+    let radioStaticLoading = false;
     let isStutterMuted = false;
 
     // --- Éléments UI ---
@@ -438,6 +440,19 @@
         return Math.floor(minMs + Math.random() * (maxMs - minMs));
     }
 
+    function decodeAudioBufferSafe(ctx, arrayBuffer) {
+        return new Promise((resolve, reject) => {
+            try {
+                const res = ctx.decodeAudioData(arrayBuffer, resolve, reject);
+                if (res && typeof res.then === 'function') {
+                    res.then(resolve, reject);
+                }
+            } catch (err) {
+                reject(err);
+            }
+        });
+    }
+
     function ensureRadioStaticEngine() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
@@ -449,65 +464,39 @@
             if (radioAudioCtx.state === 'suspended') {
                 radioAudioCtx.resume().catch(() => {});
             }
-            if (radioStaticGain && radioStaticSource) {
+            if (!radioStaticGain) {
+                radioStaticGain = radioAudioCtx.createGain();
+                radioStaticGain.gain.value = 0;
+                radioStaticGain.connect(radioAudioCtx.destination);
+            }
+            if (radioStaticSource || radioStaticLoading) {
                 return radioStaticGain;
             }
 
-            // Génère une boucle de 4 secondes de vrai bruit FM « entre deux stations » :
-            // - bruit blanc pur filtré dans la bande FM naturelle (900 Hz – 6500 Hz, Q doux = 0.5)
-            // - aucun pic isolé (zéro effet feu de bois / feu d'artifice)
-            // - aucun sinus / résonance (zéro effet aspirateur) et aucun grave sourd (zéro effet vague)
-            // - léger flutter multipath FM (variation douce d'amplitude) façon antenne de voiture en mouvement
-            const sampleRate = radioAudioCtx.sampleRate;
-            const length = sampleRate * 4;
-            const buffer = radioAudioCtx.createBuffer(1, length, sampleRate);
-            const channel = buffer.getChannelData(0);
+            // Charge le vrai fichier audio libre de droits (CC0) webapp/audio/radio_static.wav
+            radioStaticLoading = true;
+            fetch(RADIO_STATIC_URL)
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    return response.arrayBuffer();
+                })
+                .then(arrayBuffer => decodeAudioBufferSafe(radioAudioCtx, arrayBuffer))
+                .then(decodedBuffer => {
+                    if (!radioAudioCtx || !radioStaticGain || radioStaticSource) return;
+                    const source = radioAudioCtx.createBufferSource();
+                    source.buffer = decodedBuffer;
+                    source.loop = true;
+                    source.connect(radioStaticGain);
+                    source.start(0);
+                    radioStaticSource = source;
+                })
+                .catch(() => {
+                    // Silencieux si hors-ligne avant mise en cache : les coupures fonctionnent quand même
+                })
+                .finally(() => {
+                    radioStaticLoading = false;
+                });
 
-            let flutter = 0.85;
-            let flutterTarget = 0.85;
-            let flutterStep = 0;
-
-            for (let i = 0; i < length; i += 1) {
-                const white = Math.random() * 2 - 1;
-
-                // Flutter FM doux (~15–30 Hz) entre 0.65 et 1.0 pour un grain vivant sans clics
-                if (flutterStep <= 0) {
-                    flutterTarget = 0.65 + Math.random() * 0.35;
-                    flutterStep = Math.floor(sampleRate * (0.03 + Math.random() * 0.04));
-                }
-                flutterStep -= 1;
-                flutter += (flutterTarget - flutter) * 0.008;
-
-                // Légère saturation douce typique d'un démodulateur FM
-                const raw = white * 0.52 * flutter;
-                channel[i] = Math.tanh(raw * 1.4);
-            }
-
-            const source = radioAudioCtx.createBufferSource();
-            source.buffer = buffer;
-            source.loop = true;
-
-            const highpass = radioAudioCtx.createBiquadFilter();
-            highpass.type = 'highpass';
-            highpass.frequency.value = 900;
-            highpass.Q.value = 0.5;
-
-            const lowpass = radioAudioCtx.createBiquadFilter();
-            lowpass.type = 'lowpass';
-            lowpass.frequency.value = 6500;
-            lowpass.Q.value = 0.5;
-
-            const gainNode = radioAudioCtx.createGain();
-            gainNode.gain.value = 0;
-
-            source.connect(highpass);
-            highpass.connect(lowpass);
-            lowpass.connect(gainNode);
-            gainNode.connect(radioAudioCtx.destination);
-            source.start(0);
-
-            radioStaticSource = source;
-            radioStaticGain = gainNode;
             return radioStaticGain;
         } catch {
             return null;
@@ -603,7 +592,7 @@
             if (glitchBurstRemaining > 0) {
                 glitchBurstRemaining -= 1;
                 const nextMuted = !currentlyMuted;
-                const level = nextMuted ? 0.08 : 0.02;
+                const level = nextMuted ? 0.18 : 0.04;
                 if (!nextMuted) {
                     applyRadioDrift(audioEl, pickSubtleDrift());
                 }
@@ -617,8 +606,8 @@
             }
 
             if (!currentlyMuted) {
-                // Passage en perte de signal (silence musique + neige FM entre deux stations)
-                const staticIntensity = 0.055 + Math.random() * 0.03;
+                // Passage en perte de signal (silence musique + vrai grésillement radio CC0)
+                const staticIntensity = 0.13 + Math.random() * 0.07;
                 setStutterMutedState(audioEl, true, staticIntensity);
                 delay = randomBetween(440, 950);
                 // 45 % de chance d'enchaîner sur une rafale de micro-coupures au retour du signal
@@ -632,7 +621,7 @@
             } else {
                 // Bref retour du signal musical (130–310 ms) avec légère dérive radio et léger souffle FM
                 applyRadioDrift(audioEl, pickSubtleDrift());
-                setStutterMutedState(audioEl, false, 0.012);
+                setStutterMutedState(audioEl, false, 0.025);
                 delay = randomBetween(130, 310);
                 stutterTimerId = setTimeout(() => {
                     stutterTimerId = null;
@@ -643,7 +632,7 @@
 
         // Démarre sur un très court fragment audible puis décroche rapidement dans le tunnel
         applyRadioDrift(audioEl, pickSubtleDrift());
-        setStutterMutedState(audioEl, false, 0.012);
+        setStutterMutedState(audioEl, false, 0.025);
         stutterTimerId = setTimeout(() => {
             stutterTimerId = null;
             step(false);
