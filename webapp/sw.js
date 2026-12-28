@@ -1,4 +1,4 @@
-const CACHE_NAME = 'decibel-pwa-cache-v16';
+const CACHE_NAME = 'decibel-pwa-cache-v17';
 const RELATIVE_STATIC_ASSETS = [
   '../index.html',
   'scanner.html',

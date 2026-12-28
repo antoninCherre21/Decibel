@@ -453,21 +453,27 @@
                 return radioStaticGain;
             }
 
-            // Génère une boucle de 3 secondes de souffle FM + crépitements radio réalistes
+            // Génère une boucle de 3 secondes de grésillement radio sec, crépitant et légèrement métallique
+            // (sans bruit grave façon « vague »)
             const sampleRate = radioAudioCtx.sampleRate;
             const length = sampleRate * 3;
             const buffer = radioAudioCtx.createBuffer(1, length, sampleRate);
             const channel = buffer.getChannelData(0);
-            let lastOut = 0;
+            let prevWhite = 0;
 
             for (let i = 0; i < length; i += 1) {
                 const white = Math.random() * 2 - 1;
-                // Léger filtrage rose/brun pour un souffle FM chaleureux (pas agressif)
-                lastOut = (lastOut + 0.08 * white) / 1.08;
-                let sample = lastOut * 2.4 + white * 0.28;
-                // Crépitements aléatoires façon mauvaise réception radio / tunnel
-                if (Math.random() < 0.0045) {
-                    sample += (Math.random() * 2 - 1) * 1.35;
+                // Différenciateur haute fréquence : retire le souffle sourd façon vague
+                const crisp = (white - prevWhite * 0.65) * 0.42;
+                prevWhite = white;
+
+                // Légère modulation métallique typique d'une interférence radio / GSM
+                const metallic = Math.sin((2 * Math.PI * 2350 * i) / sampleRate) * 0.055 * (0.4 + Math.abs(white));
+                let sample = crisp + metallic;
+
+                // Crépitements secs et rapides (étincelles / parasites radio)
+                if (Math.random() < 0.014) {
+                    sample += (Math.random() * 2 - 1) * 1.15;
                 }
                 channel[i] = Math.max(-1, Math.min(1, sample));
             }
@@ -478,12 +484,12 @@
 
             const highpass = radioAudioCtx.createBiquadFilter();
             highpass.type = 'highpass';
-            highpass.frequency.value = 380;
+            highpass.frequency.value = 1150;
 
             const bandpass = radioAudioCtx.createBiquadFilter();
             bandpass.type = 'bandpass';
-            bandpass.frequency.value = 1650;
-            bandpass.Q.value = 1.35;
+            bandpass.frequency.value = 2850;
+            bandpass.Q.value = 2.6;
 
             const gainNode = radioAudioCtx.createGain();
             gainNode.gain.value = 0;
@@ -591,7 +597,7 @@
             if (glitchBurstRemaining > 0) {
                 glitchBurstRemaining -= 1;
                 const nextMuted = !currentlyMuted;
-                const level = nextMuted ? 0.22 : 0.065;
+                const level = nextMuted ? 0.1 : 0.028;
                 if (!nextMuted) {
                     applyRadioDrift(audioEl, pickSubtleDrift());
                 }
@@ -605,8 +611,8 @@
             }
 
             if (!currentlyMuted) {
-                // Passage en perte de signal (silence musique + grésillement radio plus marqué)
-                const staticIntensity = 0.16 + Math.random() * 0.09;
+                // Passage en perte de signal (silence musique + grésillement radio discret et sec)
+                const staticIntensity = 0.07 + Math.random() * 0.04;
                 setStutterMutedState(audioEl, true, staticIntensity);
                 delay = randomBetween(440, 950);
                 // 45 % de chance d'enchaîner sur une rafale de micro-coupures au retour du signal
@@ -618,9 +624,9 @@
                     step(true);
                 }, delay);
             } else {
-                // Bref retour du signal musical (130–310 ms) avec légère dérive radio et souffle résiduel
+                // Bref retour du signal musical (130–310 ms) avec légère dérive radio et très léger grésillement
                 applyRadioDrift(audioEl, pickSubtleDrift());
-                setStutterMutedState(audioEl, false, 0.04);
+                setStutterMutedState(audioEl, false, 0.018);
                 delay = randomBetween(130, 310);
                 stutterTimerId = setTimeout(() => {
                     stutterTimerId = null;
@@ -631,7 +637,7 @@
 
         // Démarre sur un très court fragment audible puis décroche rapidement dans le tunnel
         applyRadioDrift(audioEl, pickSubtleDrift());
-        setStutterMutedState(audioEl, false, 0.04);
+        setStutterMutedState(audioEl, false, 0.018);
         stutterTimerId = setTimeout(() => {
             stutterTimerId = null;
             step(false);

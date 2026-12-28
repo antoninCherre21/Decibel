@@ -1117,6 +1117,11 @@ body {
     cursor: not-allowed;
 }
 
+.audio-play-btn svg {
+    color: #000000;
+    fill: #000000;
+}
+
 .audio-play-btn.is-playing #icon-play,
 .audio-play-btn:not(.is-playing) #icon-pause {
     display: none;
