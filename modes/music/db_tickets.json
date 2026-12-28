@@ -53,9 +53,7 @@
         "exemplaires": 2,
         "illustration": "04_80s_synth_k7.png",
         "mode_image": "illustration",
-        "nom_couleur": "Rose Néon 80s",
-        "bottom_trim": 0.16,
-        "crop_x": 0.8
+        "nom_couleur": "Rose Néon 80s"
     },
     {
         "id": 5,

@@ -63,7 +63,8 @@ TEXT_MUTED_DARK = (161, 161, 166)
 TEXT_MUTED_LIGHT = (90, 98, 122)
 
 RECTO_STUB_RATIO = 0.745
-VERSO_STUB_RATIO = 0.765
+# Au verso, le talon passe à gauche pour tomber strictement dos-à-dos avec celui du recto (retournement gauche ↔ droite)
+VERSO_STUB_RATIO = round(1.0 - RECTO_STUB_RATIO, 3)  # 0.255 -> pointillés alignés au millimètre près !
 
 
 # ─── Utilitaires couleurs & polices ──────────────────────────────────────
@@ -391,7 +392,7 @@ def render_ticket_recto(fonts_dir, ampoule_img, serial_text="N° 01", scale=2):
     center_x = int(W * 0.528)
     font_brand = load_font(fonts_dir, "COOPBL.TTF", int(76 * S))
     font_pill = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(26 * S))
-    font_sub = load_font(fonts_dir, "PlusJakartaSans-Bold.ttf", int(17.5 * S))
+    font_sub = load_font(fonts_dir, "PlusJakartaSans-Bold.ttf", int(20.5 * S))
 
     bw, bh = measure_text(draw, "DECIBEL", font_brand)
     draw.text((center_x - bw / 2, int(H * 0.245)), "DECIBEL", font=font_brand, fill=PURE_WHITE)
@@ -417,9 +418,9 @@ def render_ticket_recto(fonts_dir, ampoule_img, serial_text="N° 01", scale=2):
         "ÉDITION MUSIQUE • COLLECTOR",
         font_sub,
         center_x,
-        int(H * 0.695),
-        TEXT_MUTED_DARK,
-        tracking=int(1.8 * S),
+        int(H * 0.692),
+        (195, 197, 204),
+        tracking=int(1.4 * S),
     )
 
     # 6. Talon droit : ALL ACCESS + code-barres onde sonore + numéro de série (agrandis, blanc pur)
@@ -481,11 +482,11 @@ def render_ticket_verso(ticket, fonts_dir, illus_dir, serial_text="N° 01", scal
     img = Image.new("RGBA", (W, H), bg_color + (255,))
     draw = ImageDraw.Draw(img)
 
-    stub_x = int(W * VERSO_STUB_RATIO)
+    stub_w = int(W * VERSO_STUB_RATIO)
 
-    # 1. Zone principale PLEIN BORD (0 -> stub_x, 0 -> H) : la carte EST le ticket (zéro texte superflu sur l'image)
-    art_x0, art_y0 = 0, 0
-    art_x1, art_y1 = stub_x, H
+    # 1. Zone principale PLEIN BORD à droite (stub_w -> W, 0 -> H) : illustrations conservées dans leur vrai sens !
+    art_x0, art_y0 = stub_w, 0
+    art_x1, art_y1 = W, H
     art_w, art_h = art_x1 - art_x0, art_y1 - art_y0
 
     if has_illus:
@@ -499,50 +500,49 @@ def render_ticket_verso(ticket, fonts_dir, illus_dir, serial_text="N° 01", scal
     else:
         # Aperçu maquette propre en attendant l'illustration
         soft_tint = blend(accent, bg_color, 0.10 if theme == "light" else 0.16)
-        draw.rounded_rectangle([int(32 * S), int(32 * S), art_x1 - int(24 * S), art_y1 - int(32 * S)], radius=16 * S, fill=soft_tint, outline=blend(accent, bg_color, 0.40), width=max(2, int(2 * S)))
+        draw.rounded_rectangle([art_x0 + int(24 * S), int(32 * S), art_x1 - int(32 * S), art_y1 - int(32 * S)], radius=16 * S, fill=soft_tint, outline=blend(accent, bg_color, 0.40), width=max(2, int(2 * S)))
 
         titre = str(ticket.get("titre", f"Ticket {ticket['id']}")).strip()
         font_title = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(42 * S))
         font_hint = load_font(fonts_dir, "PlusJakartaSans-Italic.ttf", int(12.5 * S))
-        bx0 = int(56 * S)
+        bx0 = art_x0 + int(48 * S)
         draw.text((bx0, int(112 * S)), titre, font=font_title, fill=ink_main)
         hint = f"Illustration attendue : img/Tickets/illustrations/{illus_name}" if illus_name else "Zone d'illustration"
         draw.text((bx0, art_y1 - int(64 * S)), hint, font=font_hint, fill=ink_sub)
 
-    # 2. Fond du talon droit PLEIN BORD (Noir pur assorti au Recto)
-    draw.rectangle([stub_x, 0, W, H], fill=talon_bg)
+    # 2. Fond du talon GAUCHE PLEIN BORD (Noir pur assorti au Recto, dos-à-dos avec le talon droit du Recto)
+    draw.rectangle([0, 0, stub_w, H], fill=talon_bg)
 
-    # Bandeau couleur d'accent plein bord tout en haut du talon
-    draw.rectangle([stub_x, 0, W, int(25 * S)], fill=accent)
+    # Bandeau couleur d'accent plein bord tout en haut du talon gauche
+    draw.rectangle([0, 0, stub_w, int(25 * S)], fill=accent)
 
-    # Ligne de perforation verticale discrète gris argent (style L2 validé)
-    draw_dashed_vline(draw, stub_x, 0, H, (205, 208, 216), width=max(2, int(2.6 * S)), dash=9 * S, gap=8 * S)
+    # Ligne de perforation verticale discrète gris argent (style L2 validé, alignée sur la perforation du Recto)
+    draw_dashed_vline(draw, stub_w, 0, H, (205, 208, 216), width=max(2, int(2.6 * S)), dash=9 * S, gap=8 * S)
 
-    # 3. Contenu épuré du talon : grand code-barres vertical blanc pur + colonne droite DECIBEL ◆ N° XX
-    tw = W - stub_x
-    code_cx = stub_x + int(tw * 0.34)
-    right_cx = stub_x + int(tw * 0.77)
+    # 3. Contenu épuré du talon gauche : colonne extérieure DECIBEL ◆ N° XX + grand code-barres vertical blanc
+    left_cx = int(stub_w * 0.24)
+    code_cx = int(stub_w * 0.66)
     mid_y = int(H * 0.53)
 
     draw_vertical_barcode(draw, code_cx, int(H * 0.15), int(H * 0.90), int(76 * S), PURE_WHITE)
 
     ink_talon = PURE_WHITE
-    font_decibel = load_font(fonts_dir, "COOPBL.TTF", int(22 * S))
+    font_decibel = load_font(fonts_dir, "COOPBL.TTF", int(25 * S))
     if serial_text:
-        font_num = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(21 * S))
+        font_num = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(24 * S))
         draw_vertical_compound(
             img,
             [
-                ("text", "DECIBEL", font_decibel, ink_talon, int(1.8 * S)),
-                ("diamond", int(6 * S), ink_talon),
-                ("text", serial_text, font_num, GOLD_LIGHT, int(2.0 * S)),
+                ("text", "DECIBEL", font_decibel, ink_talon, int(1.6 * S)),
+                ("diamond", int(6.5 * S), ink_talon),
+                ("text", serial_text, font_num, GOLD_LIGHT, int(1.8 * S)),
             ],
-            right_cx,
+            left_cx,
             mid_y,
             S,
         )
     else:
-        draw_rotated_text(img, "DECIBEL", font_decibel, right_cx, mid_y, ink_talon, angle=90, tracking=int(2.0 * S))
+        draw_rotated_text(img, "DECIBEL", font_decibel, left_cx, mid_y, ink_talon, angle=90, tracking=int(2.0 * S))
 
     out = img.convert("RGB")
     if scale > 1:
@@ -594,31 +594,30 @@ def stamp_recto_serial(recto_rgb, fonts_dir, serial_text):
 
 
 def stamp_verso_serial(verso_rgb, fonts_dir, serial_text, accent_rgb=GOLD_MAIN, talon_bg=VINYL_BLACK):
-    """Tamponne proprement 'DECIBEL ◆ N° XX' centré verticalement dans la colonne droite du talon noir."""
+    """Tamponne proprement 'DECIBEL ◆ N° XX' centré verticalement dans la colonne extérieure du talon gauche."""
     if not serial_text:
         return verso_rgb
     S = 2
     W, H = TICKET_W * S, TICKET_H * S
-    stub_x = int(W * VERSO_STUB_RATIO)
-    tw = W - stub_x
-    right_cx = stub_x + int(tw * 0.77)
+    stub_w = int(W * VERSO_STUB_RATIO)
+    left_cx = int(stub_w * 0.24)
     mid_y = int(H * 0.53)
 
     canvas = verso_rgb.resize((W, H), Image.Resampling.LANCZOS).convert("RGBA")
     draw = ImageDraw.Draw(canvas)
-    # Nettoie proprement la colonne droite (sous le bandeau couleur) avant d'y centrer DECIBEL ◆ N° XX
-    draw.rectangle([stub_x + int(tw * 0.56), int(27 * S), W, H], fill=talon_bg + (255,))
+    # Nettoie proprement la colonne gauche (sous le bandeau couleur) avant d'y centrer DECIBEL ◆ N° XX
+    draw.rectangle([0, int(27 * S), int(stub_w * 0.44), H], fill=talon_bg + (255,))
 
-    font_decibel = load_font(fonts_dir, "COOPBL.TTF", int(22 * S))
-    font_num = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(21 * S))
+    font_decibel = load_font(fonts_dir, "COOPBL.TTF", int(25 * S))
+    font_num = load_font(fonts_dir, "PlusJakartaSans-ExtraBold.ttf", int(24 * S))
     draw_vertical_compound(
         canvas,
         [
-            ("text", "DECIBEL", font_decibel, PURE_WHITE, int(1.8 * S)),
-            ("diamond", int(6 * S), PURE_WHITE),
-            ("text", serial_text, font_num, GOLD_LIGHT, int(2.0 * S)),
+            ("text", "DECIBEL", font_decibel, PURE_WHITE, int(1.6 * S)),
+            ("diamond", int(6.5 * S), PURE_WHITE),
+            ("text", serial_text, font_num, GOLD_LIGHT, int(1.8 * S)),
         ],
-        right_cx,
+        left_cx,
         mid_y,
         S,
     )
@@ -737,23 +736,23 @@ def generate_planches(paths, recto_path, ticket_entries, fonts_dir, use_serial=T
                 talon_bg=entry["talon_color"],
             )
 
-            # Fond perdu verso : couleur de fond principale à gauche, noir talon + bandeau accent en haut à droite
-            bg_left = entry["bg_color"]
-            bg_right = entry["talon_color"]
-            accent_top = entry.get("accent_color", bg_right)
+            # Fond perdu verso : noir talon + bandeau accent en haut à gauche, couleur de fond de l'illustration à droite
+            bg_art = entry["bg_color"]
+            bg_talon = entry["talon_color"]
+            accent_top = entry.get("accent_color", bg_talon)
             split_x = x + int(TICKET_W * VERSO_STUB_RATIO)
 
             draw_v.rectangle(
                 [x - border_out_verso, y - border_out_verso, split_x, y + TICKET_H + border_out_verso],
-                fill=bg_left,
+                fill=bg_talon,
+            )
+            draw_v.rectangle(
+                [x - border_out_verso, y - border_out_verso, split_x, y + 25],
+                fill=accent_top,
             )
             draw_v.rectangle(
                 [split_x, y - border_out_verso, x + TICKET_W + border_out_verso, y + TICKET_H + border_out_verso],
-                fill=bg_right,
-            )
-            draw_v.rectangle(
-                [split_x, y - border_out_verso, x + TICKET_W + border_out_verso, y + 25],
-                fill=accent_top,
+                fill=bg_art,
             )
             page_verso.paste(v_img, (x, y))
 
