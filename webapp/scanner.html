@@ -151,12 +151,20 @@
 
         <!-- 3. Écran du Lecteur Audio — Rituel de la carte physique -->
         <section id="player-screen" class="player-screen" aria-label="Lecteur d'extrait musical" hidden>
-            <div id="active-effects-badge" class="active-effects-badge" hidden>
+            <button
+                id="active-effects-badge"
+                type="button"
+                class="active-effects-badge"
+                aria-pressed="true"
+                aria-label="Désactiver l'effet pour écouter le son original"
+                hidden
+            >
                 <svg class="active-effects-icon" width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <path d="M11.2 2.2L4.5 11.1H9.8L8.8 17.8L15.5 8.9H10.2L11.2 2.2Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <span id="active-effects-text"></span>
-            </div>
+                <span id="active-effects-action" class="active-effects-action">Son original</span>
+            </button>
 
             <div class="card-flip-scene">
                 <div

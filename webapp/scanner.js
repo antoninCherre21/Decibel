@@ -77,6 +77,7 @@
         stutter: false
     };
     let piegeRolledEffect = null;
+    let isEffectBypassed = false;
     let clip5WatchIntervalId = null;
     let stutterTimerId = null;
     let radioAudioCtx = null;
@@ -107,6 +108,7 @@
     const playerScreen = document.getElementById('player-screen');
     const activeEffectsBadge = document.getElementById('active-effects-badge');
     const activeEffectsText = document.getElementById('active-effects-text');
+    const activeEffectsAction = document.getElementById('active-effects-action');
 
     const decibelCard = document.getElementById('decibel-card');
     const cardDifficulty = document.getElementById('card-difficulty');
@@ -256,6 +258,10 @@
     }
 
     // --- Effets audio Cartes Chance ---
+    function isEffectActive(key) {
+        return !isEffectBypassed && Boolean(activeEffects[key]);
+    }
+
     function syncChanceEffectsUI() {
         chanceEffectButtons.forEach(btn => {
             const key = btn.dataset.effect;
@@ -265,8 +271,8 @@
         });
 
         if (decibelCard) {
-            decibelCard.classList.toggle('effect-fast', activeEffects.fast);
-            decibelCard.classList.toggle('effect-slow', activeEffects.slow);
+            decibelCard.classList.toggle('effect-fast', isEffectActive('fast'));
+            decibelCard.classList.toggle('effect-slow', isEffectActive('slow'));
         }
 
         if (activeEffectsBadge && activeEffectsText) {
@@ -274,15 +280,73 @@
                 .filter(key => activeEffects[key])
                 .map(key => CHANCE_EFFECT_LABELS[key]);
             const isPiegeBadge = Boolean(piegeRolledEffect);
-            activeEffectsBadge.classList.toggle('active-effects-badge--piege', isPiegeBadge);
+            activeEffectsBadge.classList.toggle('active-effects-badge--piege', isPiegeBadge && !isEffectBypassed);
+            activeEffectsBadge.classList.toggle('active-effects-badge--bypassed', isEffectBypassed);
+            activeEffectsBadge.setAttribute('aria-pressed', isEffectBypassed ? 'false' : 'true');
 
             if (labels.length > 0) {
-                const prefix = isPiegeBadge ? 'Carte Piège · ' : 'Carte Chance · ';
-                activeEffectsText.textContent = `${prefix}${labels.join(' + ')}`;
+                if (isEffectBypassed) {
+                    activeEffectsText.textContent = 'Son original';
+                    if (activeEffectsAction) activeEffectsAction.textContent = "Réactiver l'effet";
+                    activeEffectsBadge.setAttribute('aria-label', "Réactiver l'effet déformé");
+                } else {
+                    const prefix = isPiegeBadge ? 'Carte Piège · ' : 'Carte Chance · ';
+                    activeEffectsText.textContent = `${prefix}${labels.join(' + ')}`;
+                    if (activeEffectsAction) activeEffectsAction.textContent = 'Son original';
+                    activeEffectsBadge.setAttribute('aria-label', "Couper l'effet pour écouter le son original");
+                }
                 activeEffectsBadge.hidden = false;
             } else {
                 activeEffectsText.textContent = '';
                 activeEffectsBadge.hidden = true;
+            }
+        }
+    }
+
+    function toggleEffectBypass() {
+        const hasAnyEffect = CHANCE_EFFECT_ORDER.some(key => activeEffects[key]);
+        if (!hasAnyEffect) return;
+
+        isEffectBypassed = !isEffectBypassed;
+        syncChanceEffectsUI();
+
+        if (!currentAudio) return;
+
+        applyPlaybackRate(currentAudio);
+        if (isEffectBypassed) {
+            stopClip5Watcher();
+            stopStutterLoop(currentAudio);
+            updateSeekVisual(currentAudio.currentTime, getEffectiveDuration(currentAudio));
+
+            // Si l'extrait était déjà terminé (ou coupé à 5 s), relancer directement le son original depuis le début
+            const wasStoppedAtLimit =
+                currentAudio.ended ||
+                (activeEffects.clip5 && currentAudio.paused && currentAudio.currentTime >= CLIP5_LIMIT_SECONDS - 0.15);
+
+            if (wasStoppedAtLimit) {
+                currentAudio.currentTime = 0;
+                if (mysteryHint) {
+                    mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+                }
+                updateSeekVisual(0, getEffectiveDuration(currentAudio));
+                const playPromise = currentAudio.play();
+                syncPlayingState(currentAudio);
+                if (playPromise && typeof playPromise.then === 'function') {
+                    playPromise
+                        .then(() => syncPlayingState(currentAudio))
+                        .catch(() => syncPlayingState(currentAudio));
+                }
+            }
+        } else {
+            // Réactivation de l'effet
+            updateSeekVisual(currentAudio.currentTime, getEffectiveDuration(currentAudio));
+            if (!currentAudio.paused && !currentAudio.ended) {
+                if (isEffectActive('clip5') && currentAudio.currentTime >= CLIP5_LIMIT_SECONDS) {
+                    enforceClip5Limit(currentAudio);
+                } else {
+                    startClip5Watcher(currentAudio);
+                    startStutterLoop(currentAudio);
+                }
             }
         }
     }
@@ -306,6 +370,7 @@
             activeEffects[key] = false;
         });
         piegeRolledEffect = null;
+        isEffectBypassed = false;
         syncChanceEffectsUI();
     }
 
@@ -332,7 +397,7 @@
 
     function applyPlaybackRate(audioEl) {
         if (!audioEl) return;
-        const rate = activeEffects.fast ? 2.0 : activeEffects.slow ? 0.5 : 1.0;
+        const rate = isEffectActive('fast') ? 2.0 : isEffectActive('slow') ? 0.5 : 1.0;
         const preservePitch = rate === 1.0;
 
         try {
@@ -356,7 +421,7 @@
             audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0
                 ? audioEl.duration
                 : 0;
-        if (activeEffects.clip5) {
+        if (isEffectActive('clip5')) {
             return rawDuration > 0 ? Math.min(rawDuration, CLIP5_LIMIT_SECONDS) : CLIP5_LIMIT_SECONDS;
         }
         return rawDuration;
@@ -460,18 +525,35 @@
         setRadioStaticLevel(staticLevel, isStutterMuted ? 0.015 : 0.03);
     }
 
+    function applyRadioDrift(audioEl, driftRate) {
+        // Ne pas écraser une vitesse explicite (Avance Rapide ×2 / Vinyle Fatigué ×0,5)
+        if (!audioEl || isEffectActive('fast') || isEffectActive('slow')) return;
+        const rate = Number.isFinite(driftRate) ? driftRate : 1.0;
+        const preservePitch = rate === 1.0;
+        try {
+            audioEl.preservesPitch = preservePitch;
+            audioEl.mozPreservesPitch = preservePitch;
+            audioEl.webkitPreservesPitch = preservePitch;
+            audioEl.playbackRate = rate;
+        } catch {
+            // Ignoré si le navigateur bloque la modification
+        }
+    }
+
     function stopStutterLoop(audioEl) {
         if (stutterTimerId !== null) {
             clearTimeout(stutterTimerId);
             stutterTimerId = null;
         }
-        setStutterMutedState(audioEl || currentAudio, false, 0);
+        const target = audioEl || currentAudio;
+        setStutterMutedState(target, false, 0);
+        applyPlaybackRate(target);
     }
 
     function startStutterLoop(audioEl) {
         stopStutterLoop(audioEl);
         if (
-            !activeEffects.stutter ||
+            !isEffectActive('stutter') ||
             !audioEl ||
             currentAudio !== audioEl ||
             audioEl.paused ||
@@ -483,19 +565,25 @@
         ensureRadioStaticEngine();
 
         // Algorithme de réception radio dégradée « Sous le Tunnel » :
-        // - courts fragments de musique (160–380 ms) avec léger souffle FM en fond
-        // - pertes de signal irrégulières (320–780 ms) remplacées par du grésillement/crépitement
+        // - très courts fragments de musique (130–310 ms) avec léger souffle FM + légère dérive de fréquence (0.90×–1.12×)
+        // - pertes de signal irrégulières plus longues (440–950 ms) remplacées par du grésillement/crépitement
         // - rafales aléatoires de micro-coupures (65–135 ms) façon réseau qui décroche
         let glitchBurstRemaining = 0;
 
+        function pickSubtleDrift() {
+            // Légère instabilité radio (~0.90× à 1.12×) sans empiéter sur ×0.5 ni ×2
+            return 0.9 + Math.random() * 0.22;
+        }
+
         function step(currentlyMuted) {
             if (
-                !activeEffects.stutter ||
+                !isEffectActive('stutter') ||
                 currentAudio !== audioEl ||
                 audioEl.paused ||
                 audioEl.ended
             ) {
                 setStutterMutedState(audioEl, false, 0);
+                applyPlaybackRate(audioEl);
                 return;
             }
 
@@ -503,7 +591,10 @@
             if (glitchBurstRemaining > 0) {
                 glitchBurstRemaining -= 1;
                 const nextMuted = !currentlyMuted;
-                const level = nextMuted ? 0.2 : 0.06;
+                const level = nextMuted ? 0.22 : 0.065;
+                if (!nextMuted) {
+                    applyRadioDrift(audioEl, pickSubtleDrift());
+                }
                 setStutterMutedState(audioEl, nextMuted, level);
                 delay = randomBetween(65, 135);
                 stutterTimerId = setTimeout(() => {
@@ -514,22 +605,23 @@
             }
 
             if (!currentlyMuted) {
-                // Passage en perte de signal (silence musique + grésillement radio)
-                const staticIntensity = 0.15 + Math.random() * 0.09;
+                // Passage en perte de signal (silence musique + grésillement radio plus marqué)
+                const staticIntensity = 0.16 + Math.random() * 0.09;
                 setStutterMutedState(audioEl, true, staticIntensity);
-                delay = randomBetween(320, 780);
-                // 35 % de chance d'enchaîner sur une rafale de micro-coupures au retour du signal
-                if (Math.random() < 0.35) {
-                    glitchBurstRemaining = randomBetween(2, 5);
+                delay = randomBetween(440, 950);
+                // 45 % de chance d'enchaîner sur une rafale de micro-coupures au retour du signal
+                if (Math.random() < 0.45) {
+                    glitchBurstRemaining = randomBetween(2, 6);
                 }
                 stutterTimerId = setTimeout(() => {
                     stutterTimerId = null;
                     step(true);
                 }, delay);
             } else {
-                // Bref retour du signal musical (160–380 ms) avec léger souffle résiduel
-                setStutterMutedState(audioEl, false, 0.035);
-                delay = randomBetween(160, 380);
+                // Bref retour du signal musical (130–310 ms) avec légère dérive radio et souffle résiduel
+                applyRadioDrift(audioEl, pickSubtleDrift());
+                setStutterMutedState(audioEl, false, 0.04);
+                delay = randomBetween(130, 310);
                 stutterTimerId = setTimeout(() => {
                     stutterTimerId = null;
                     step(false);
@@ -538,15 +630,16 @@
         }
 
         // Démarre sur un très court fragment audible puis décroche rapidement dans le tunnel
+        applyRadioDrift(audioEl, pickSubtleDrift());
         setStutterMutedState(audioEl, false, 0.04);
         stutterTimerId = setTimeout(() => {
             stutterTimerId = null;
             step(false);
-        }, randomBetween(220, 380));
+        }, randomBetween(180, 310));
     }
 
     function enforceClip5Limit(audioEl) {
-        if (!activeEffects.clip5 || !audioEl || currentAudio !== audioEl) {
+        if (!isEffectActive('clip5') || !audioEl || currentAudio !== audioEl) {
             return false;
         }
         if (audioEl.currentTime >= CLIP5_LIMIT_SECONDS) {
@@ -570,7 +663,7 @@
 
     function startClip5Watcher(audioEl) {
         stopClip5Watcher();
-        if (!activeEffects.clip5 || !audioEl) return;
+        if (!isEffectActive('clip5') || !audioEl) return;
         clip5WatchIntervalId = setInterval(() => {
             if (currentAudio !== audioEl || audioEl.paused || audioEl.ended) {
                 stopClip5Watcher();
@@ -650,7 +743,7 @@
         if (currentAudio.paused || currentAudio.ended) {
             if (
                 currentAudio.ended ||
-                (activeEffects.clip5 && currentAudio.currentTime >= CLIP5_LIMIT_SECONDS - 0.05)
+                (isEffectActive('clip5') && currentAudio.currentTime >= CLIP5_LIMIT_SECONDS - 0.05)
             ) {
                 currentAudio.currentTime = 0;
                 if (mysteryHint) {
@@ -696,7 +789,7 @@
             audioCurrent.textContent = formatTime(clampedCurrent);
         }
         if (audioDuration) {
-            const fallbackLabel = activeEffects.clip5 ? formatTime(CLIP5_LIMIT_SECONDS) : '0:30';
+            const fallbackLabel = isEffectActive('clip5') ? formatTime(CLIP5_LIMIT_SECONDS) : '0:30';
             audioDuration.textContent = safeDuration > 0 ? formatTime(safeDuration) : fallbackLabel;
         }
     }
@@ -878,7 +971,7 @@
             if (audioError) audioError.hidden = true;
             if (btnReportAudio) btnReportAudio.hidden = true;
             applyPlaybackRate(audioEl);
-            if (activeEffects.clip5 && audioEl.currentTime >= CLIP5_LIMIT_SECONDS) {
+            if (isEffectActive('clip5') && audioEl.currentTime >= CLIP5_LIMIT_SECONDS) {
                 audioEl.currentTime = 0;
             }
             if (mysteryHint) {
@@ -1102,6 +1195,10 @@
             btnReveal.addEventListener('click', toggleReveal);
         }
 
+        if (activeEffectsBadge) {
+            activeEffectsBadge.addEventListener('click', toggleEffectBypass);
+        }
+
         if (decibelCard) {
             let swipeStartX = 0;
             let swipeStartY = 0;
@@ -1204,7 +1301,7 @@
                 const pct = parseFloat(audioSeek.value);
                 if (!Number.isFinite(pct)) return;
                 let targetTime = (pct / 100) * effectiveDuration;
-                if (activeEffects.clip5) {
+                if (isEffectActive('clip5')) {
                     targetTime = Math.min(targetTime, CLIP5_LIMIT_SECONDS);
                     if (targetTime < CLIP5_LIMIT_SECONDS && mysteryHint) {
                         mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
@@ -1529,6 +1626,7 @@
             }
 
             const isPiegeCard = song['Difficulté'] === 'Piège';
+            isEffectBypassed = false;
             if (cardDifficulty) {
                 cardDifficulty.hidden = !isPiegeCard;
             }
