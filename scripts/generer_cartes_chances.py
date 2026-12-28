@@ -221,27 +221,38 @@ def draw_lines_by_baseline(draw, cx, top_y, lines, font, ascent, step, fill):
 
 
 def fit_description_fonts(draw, hook, rule, fonts_dir, max_text_w, max_box_h, scale):
-    """Choisit les tailles optimales (~9,6 pt règle / ~8,2 pt accroche à 300 DPI) avec métriques de ligne fixes."""
+    """Choisit la taille entre-deux optimale (~10,6 pt règle / ~8,9 pt accroche à 300 DPI)
+    en garantissant strictement : accroche <= 1 ligne et règle <= 3 lignes."""
     S = scale
-    candidates = [
-        (34, 40, 8, 10, 22),   # Optimal : ~8.2pt accroche / ~9.6pt règle
-        (32, 38, 7, 9, 20),
-        (30, 36, 7, 8, 18),
-        (28, 34, 6, 8, 16),
+
+    # 1. Accroche (gris italique) : strictement 1 ligne max
+    hook_sizes = [37, 35, 33, 31, 29]
+    hook_font = load_font(fonts_dir, "PlusJakartaSans-Italic.ttf", hook_sizes[-1] * S)
+    hook_lines, hook_h, hook_asc, hook_step = [], 0, 0, 0
+    if hook:
+        for h_sz in hook_sizes:
+            cand_font = load_font(fonts_dir, "PlusJakartaSans-Italic.ttf", h_sz * S)
+            wrapped = wrap_text_balanced(draw, hook, cand_font, max_text_w)
+            lines, h_tot, asc, step = compute_text_block_metrics(cand_font, wrapped, 7 * S)
+            hook_font, hook_lines, hook_h, hook_asc, hook_step = cand_font, lines, h_tot, asc, step
+            if len(lines) <= 1:
+                break
+
+    # 2. Règle d'action (gras foncé) : strictement 3 lignes max + tient dans le cartouche
+    rule_candidates = [
+        (44, 10, 22),   # Optimal entre-deux : ~10.6pt règle
+        (42, 9, 20),    # ~10.1pt règle
+        (40, 8, 18),    # ~9.6pt règle
+        (38, 8, 16),
+        (36, 7, 14),
     ]
-    for hook_sz, rule_sz, h_sp, r_sp, gap in candidates:
-        hook_font = load_font(fonts_dir, "PlusJakartaSans-Italic.ttf", hook_sz * S)
-        rule_font = load_font(fonts_dir, "PlusJakartaSans-SemiBold.ttf", rule_sz * S)
-
-        hook_wrapped = wrap_text_balanced(draw, hook, hook_font, max_text_w) if hook else ""
+    for r_sz, r_sp, gap in rule_candidates:
+        rule_font = load_font(fonts_dir, "PlusJakartaSans-SemiBold.ttf", r_sz * S)
         rule_wrapped = wrap_text_balanced(draw, rule, rule_font, max_text_w)
-
-        hook_lines, hook_h, hook_asc, hook_step = compute_text_block_metrics(hook_font, hook_wrapped, h_sp * S)
         rule_lines, rule_h, rule_asc, rule_step = compute_text_block_metrics(rule_font, rule_wrapped, r_sp * S)
-
         effective_gap = gap * S if hook_lines else 0
         total_h = hook_h + effective_gap + rule_h
-        if total_h <= max_box_h:
+        if len(rule_lines) <= 3 and total_h <= max_box_h:
             return (
                 hook_font, rule_font,
                 hook_lines, rule_lines,
@@ -322,7 +333,7 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
     )
 
     # 4. Icône centrée directement sur le fond éditorial (sans bulle/médaillon pour un rendu moins « Canva »)
-    cx, cy = W // 2, 446 * S
+    cx, cy = W // 2, 440 * S
 
     if logo_file:
         logo_path = safe_resolve_within(logos_dir, logo_file)
@@ -337,8 +348,8 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
         else:
             print(f"Attention: logo {logo_file} introuvable.")
 
-    # 5. Cartouche règle élargi et agrandi (profite de la suppression du cadre latéral)
-    box_x0, box_y0, box_x1, box_y1 = 44 * S, 668 * S, W - 44 * S, 1006 * S
+    # 5. Cartouche règle équilibré (accroche 1 ligne max + règle 3 lignes max)
+    box_x0, box_y0, box_x1, box_y1 = 36 * S, 652 * S, W - 36 * S, 1008 * S
     draw.rounded_rectangle(
         [box_x0, box_y0, box_x1, box_y1],
         radius=26 * S,
@@ -348,8 +359,8 @@ def render_chance_verso(card, fonts_dir, logos_dir, card_w=803, card_h=1092, sca
     )
 
     hook, rule = split_hook_and_rule(desc)
-    max_text_w = (box_x1 - box_x0) - 52 * S
-    max_box_h = (box_y1 - box_y0) - 44 * S
+    max_text_w = (box_x1 - box_x0) - 44 * S
+    max_box_h = (box_y1 - box_y0) - 36 * S
 
     (
         hook_font, rule_font,

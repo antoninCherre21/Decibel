@@ -128,14 +128,6 @@
         "logo": "16_memory.png"
     },
     {
-        "id": 17,
-        "titre": "Main de Fer",
-        "type": "malus",
-        "exemplaires": 2,
-        "description": "Une équipe adverse prend la tête ? Imposez-lui de jouer un Extrait « Piège » !",
-        "logo": "17_main_de_fer.png"
-    },
-    {
         "id": 18,
         "titre": "Éjection",
         "type": "malus",
