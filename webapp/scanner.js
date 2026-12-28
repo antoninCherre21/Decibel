@@ -453,72 +453,49 @@
                 return radioStaticGain;
             }
 
-            // Génère une boucle de 4 secondes de vrai grésillement radio organique :
-            // - aucun sinus continu (zéro effet aspirateur)
-            // - aucun souffle grave continu (zéro effet vague)
-            // - tapis radio médium très léger + rafales irrégulières de crépitements secs (« krr-tzk-krrk »)
+            // Génère une boucle de 4 secondes de vrai bruit FM « entre deux stations » :
+            // - bruit blanc pur filtré dans la bande FM naturelle (900 Hz – 6500 Hz, Q doux = 0.5)
+            // - aucun pic isolé (zéro effet feu de bois / feu d'artifice)
+            // - aucun sinus / résonance (zéro effet aspirateur) et aucun grave sourd (zéro effet vague)
+            // - léger flutter multipath FM (variation douce d'amplitude) façon antenne de voiture en mouvement
             const sampleRate = radioAudioCtx.sampleRate;
             const length = sampleRate * 4;
             const buffer = radioAudioCtx.createBuffer(1, length, sampleRate);
             const channel = buffer.getChannelData(0);
 
-            let prev = 0;
-            let flutterEnv = 0.5;
-            let flutterTarget = 0.5;
-            let flutterCountdown = 0;
-            let crackleRemaining = 0;
-            let crackleAmp = 0;
+            let flutter = 0.85;
+            let flutterTarget = 0.85;
+            let flutterStep = 0;
 
             for (let i = 0; i < length; i += 1) {
                 const white = Math.random() * 2 - 1;
-                // Léger filtre doux pour éviter le sifflement trop aigu tout en restant sec
-                const filtered = white * 0.65 - prev * 0.35;
-                prev = white;
 
-                // Modulation irrégulière d'enveloppe (~8–22 Hz) pour casser tout bruit monotone
-                if (flutterCountdown <= 0) {
-                    flutterTarget = 0.2 + Math.random() * 0.8;
-                    flutterCountdown = Math.floor(sampleRate * (0.045 + Math.random() * 0.085));
+                // Flutter FM doux (~15–30 Hz) entre 0.65 et 1.0 pour un grain vivant sans clics
+                if (flutterStep <= 0) {
+                    flutterTarget = 0.65 + Math.random() * 0.35;
+                    flutterStep = Math.floor(sampleRate * (0.03 + Math.random() * 0.04));
                 }
-                flutterCountdown -= 1;
-                flutterEnv += (flutterTarget - flutterEnv) * 0.004;
+                flutterStep -= 1;
+                flutter += (flutterTarget - flutter) * 0.008;
 
-                // Fond radio très discret
-                let sample = filtered * 0.22 * flutterEnv;
-
-                // Petites rafales de crépitements secs (1 à 4 ms) façon parasite FM / antenne
-                if (crackleRemaining <= 0 && Math.random() < 0.0018) {
-                    crackleRemaining = Math.floor(sampleRate * (0.001 + Math.random() * 0.0035));
-                    crackleAmp = 0.55 + Math.random() * 0.65;
-                }
-                if (crackleRemaining > 0) {
-                    sample += (Math.random() * 2 - 1) * crackleAmp;
-                    crackleAmp *= 0.96;
-                    crackleRemaining -= 1;
-                }
-
-                // Micro-clics isolés façon décharge statique
-                if (Math.random() < 0.0022) {
-                    sample += (Math.random() * 2 - 1) * 0.95;
-                }
-
-                channel[i] = Math.max(-1, Math.min(1, sample));
+                // Légère saturation douce typique d'un démodulateur FM
+                const raw = white * 0.52 * flutter;
+                channel[i] = Math.tanh(raw * 1.4);
             }
 
             const source = radioAudioCtx.createBufferSource();
             source.buffer = buffer;
             source.loop = true;
 
-            // Bande radio large et naturelle (650 Hz – 4200 Hz, sans pic résonant)
             const highpass = radioAudioCtx.createBiquadFilter();
             highpass.type = 'highpass';
-            highpass.frequency.value = 650;
-            highpass.Q.value = 0.7;
+            highpass.frequency.value = 900;
+            highpass.Q.value = 0.5;
 
             const lowpass = radioAudioCtx.createBiquadFilter();
             lowpass.type = 'lowpass';
-            lowpass.frequency.value = 4200;
-            lowpass.Q.value = 0.7;
+            lowpass.frequency.value = 6500;
+            lowpass.Q.value = 0.5;
 
             const gainNode = radioAudioCtx.createGain();
             gainNode.gain.value = 0;
@@ -626,7 +603,7 @@
             if (glitchBurstRemaining > 0) {
                 glitchBurstRemaining -= 1;
                 const nextMuted = !currentlyMuted;
-                const level = nextMuted ? 0.1 : 0.028;
+                const level = nextMuted ? 0.08 : 0.02;
                 if (!nextMuted) {
                     applyRadioDrift(audioEl, pickSubtleDrift());
                 }
@@ -640,8 +617,8 @@
             }
 
             if (!currentlyMuted) {
-                // Passage en perte de signal (silence musique + grésillement radio discret et sec)
-                const staticIntensity = 0.07 + Math.random() * 0.04;
+                // Passage en perte de signal (silence musique + neige FM entre deux stations)
+                const staticIntensity = 0.055 + Math.random() * 0.03;
                 setStutterMutedState(audioEl, true, staticIntensity);
                 delay = randomBetween(440, 950);
                 // 45 % de chance d'enchaîner sur une rafale de micro-coupures au retour du signal
@@ -653,9 +630,9 @@
                     step(true);
                 }, delay);
             } else {
-                // Bref retour du signal musical (130–310 ms) avec légère dérive radio et très léger grésillement
+                // Bref retour du signal musical (130–310 ms) avec légère dérive radio et léger souffle FM
                 applyRadioDrift(audioEl, pickSubtleDrift());
-                setStutterMutedState(audioEl, false, 0.018);
+                setStutterMutedState(audioEl, false, 0.012);
                 delay = randomBetween(130, 310);
                 stutterTimerId = setTimeout(() => {
                     stutterTimerId = null;
@@ -666,7 +643,7 @@
 
         // Démarre sur un très court fragment audible puis décroche rapidement dans le tunnel
         applyRadioDrift(audioEl, pickSubtleDrift());
-        setStutterMutedState(audioEl, false, 0.018);
+        setStutterMutedState(audioEl, false, 0.012);
         stutterTimerId = setTimeout(() => {
             stutterTimerId = null;
             step(false);
