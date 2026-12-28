@@ -729,12 +729,6 @@
                     : "Lire l'extrait (ou glisser pour retourner la carte)"
             );
         }
-        if (iconPlay) {
-            iconPlay.hidden = isPlaying;
-        }
-        if (iconPause) {
-            iconPause.hidden = !isPlaying;
-        }
         if (btnPlayPause) {
             btnPlayPause.classList.toggle('is-playing', isPlaying);
             btnPlayPause.setAttribute(
