@@ -80,7 +80,7 @@
     let isEffectBypassed = false;
     let clip5WatchIntervalId = null;
     let stutterTimerId = null;
-    const RADIO_STATIC_URL = 'audio/radio_static.wav';
+    const RADIO_STATIC_URL = 'audio/radio_static.mp3';
     let radioAudioCtx = null;
     let radioStaticGain = null;
     let radioStaticSource = null;
