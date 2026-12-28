@@ -595,6 +595,16 @@ body {
     color: #7cc0ff;
 }
 
+.active-effects-badge--piege {
+    background-color: rgba(255, 59, 48, 0.16);
+    border-color: rgba(255, 59, 48, 0.52);
+    color: #fff5f5;
+}
+
+.active-effects-badge--piege .active-effects-icon {
+    color: #ff6961;
+}
+
 /* Square 1:1 Physical Card Stage */
 .card-flip-scene {
     width: 100%;
@@ -613,6 +623,7 @@ body {
     transition: transform 540ms var(--ease-apple);
     box-shadow: var(--shadow-card-dark);
     user-select: none;
+    touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -1051,6 +1062,11 @@ body {
 .audio-play-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+}
+
+.audio-play-btn.is-playing #icon-play,
+.audio-play-btn:not(.is-playing) #icon-pause {
+    display: none;
 }
 
 .audio-progress-group {

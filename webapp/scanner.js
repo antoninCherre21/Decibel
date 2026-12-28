@@ -30,9 +30,8 @@
 
     // Effets audio Cartes Chance (armés sur l'écran scanner, one-shot par carte)
     const CLIP5_LIMIT_SECONDS = 5.0;
-    const STUTTER_ON_MS = 1000;
-    const STUTTER_OFF_MS = 850;
     const DEFAULT_MYSTERY_HINT = "Écoutez l'extrait, puis affichez la réponse quand vous êtes prêts.";
+    const PIEGE_READY_HINT = "Carte Piège — prévenez l'équipe puis appuyez sur Lecture.";
     const ENDED_MYSTERY_HINT = 'Extrait terminé — affichez la réponse quand vous êtes prêts.';
     const CLIP5_FINISHED_HINT = '5 secondes écoulées — affichez la réponse quand vous êtes prêts.';
     const CHANCE_EFFECT_ORDER = ['fast', 'slow', 'clip5', 'stutter'];
@@ -40,7 +39,7 @@
         fast: 'Avance Rapide (×2)',
         slow: 'Vinyle Fatigué (×0,5)',
         clip5: "Chrono 5'' (5 s)",
-        stutter: 'Sous le Tunnel (Haché)'
+        stutter: 'Sous le Tunnel (Radio brouillée)'
     };
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -63,6 +62,7 @@
     let playbackSessionId = 0;
     let activeAudioUrls = [];
     let activeAudioIdx = 0;
+    let activeAutoplay = true;
     let pendingAutoplayRetry = false;
     let currentAudio = null;
     let currentSong = null;
@@ -76,8 +76,12 @@
         clip5: false,
         stutter: false
     };
+    let piegeRolledEffect = null;
     let clip5WatchIntervalId = null;
     let stutterTimerId = null;
+    let radioAudioCtx = null;
+    let radioStaticGain = null;
+    let radioStaticSource = null;
     let isStutterMuted = false;
 
     // --- Éléments UI ---
@@ -269,9 +273,12 @@
             const labels = CHANCE_EFFECT_ORDER
                 .filter(key => activeEffects[key])
                 .map(key => CHANCE_EFFECT_LABELS[key]);
+            const isPiegeBadge = Boolean(piegeRolledEffect);
+            activeEffectsBadge.classList.toggle('active-effects-badge--piege', isPiegeBadge);
 
             if (labels.length > 0) {
-                activeEffectsText.textContent = `Carte Chance · ${labels.join(' + ')}`;
+                const prefix = isPiegeBadge ? 'Carte Piège · ' : 'Carte Chance · ';
+                activeEffectsText.textContent = `${prefix}${labels.join(' + ')}`;
                 activeEffectsBadge.hidden = false;
             } else {
                 activeEffectsText.textContent = '';
@@ -298,7 +305,29 @@
         CHANCE_EFFECT_ORDER.forEach(key => {
             activeEffects[key] = false;
         });
+        piegeRolledEffect = null;
         syncChanceEffectsUI();
+    }
+
+    function randomModulo4() {
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            const buf = new Uint32Array(1);
+            window.crypto.getRandomValues(buf);
+            return buf[0] % 4;
+        }
+        return Math.floor(Math.random() * 4);
+    }
+
+    function applyRandomPiegeEffect() {
+        const rolledKey = CHANCE_EFFECT_ORDER[randomModulo4()];
+        if (rolledKey === 'fast') {
+            activeEffects.slow = false;
+        } else if (rolledKey === 'slow') {
+            activeEffects.fast = false;
+        }
+        activeEffects[rolledKey] = true;
+        piegeRolledEffect = rolledKey;
+        return rolledKey;
     }
 
     function applyPlaybackRate(audioEl) {
@@ -340,7 +369,87 @@
         }
     }
 
-    function setStutterMutedState(audioEl, muted) {
+    function randomBetween(minMs, maxMs) {
+        return Math.floor(minMs + Math.random() * (maxMs - minMs));
+    }
+
+    function ensureRadioStaticEngine() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+
+        try {
+            if (!radioAudioCtx) {
+                radioAudioCtx = new AudioCtx();
+            }
+            if (radioAudioCtx.state === 'suspended') {
+                radioAudioCtx.resume().catch(() => {});
+            }
+            if (radioStaticGain && radioStaticSource) {
+                return radioStaticGain;
+            }
+
+            // Génère une boucle de 3 secondes de souffle FM + crépitements radio réalistes
+            const sampleRate = radioAudioCtx.sampleRate;
+            const length = sampleRate * 3;
+            const buffer = radioAudioCtx.createBuffer(1, length, sampleRate);
+            const channel = buffer.getChannelData(0);
+            let lastOut = 0;
+
+            for (let i = 0; i < length; i += 1) {
+                const white = Math.random() * 2 - 1;
+                // Léger filtrage rose/brun pour un souffle FM chaleureux (pas agressif)
+                lastOut = (lastOut + 0.08 * white) / 1.08;
+                let sample = lastOut * 2.4 + white * 0.28;
+                // Crépitements aléatoires façon mauvaise réception radio / tunnel
+                if (Math.random() < 0.0045) {
+                    sample += (Math.random() * 2 - 1) * 1.35;
+                }
+                channel[i] = Math.max(-1, Math.min(1, sample));
+            }
+
+            const source = radioAudioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.loop = true;
+
+            const highpass = radioAudioCtx.createBiquadFilter();
+            highpass.type = 'highpass';
+            highpass.frequency.value = 380;
+
+            const bandpass = radioAudioCtx.createBiquadFilter();
+            bandpass.type = 'bandpass';
+            bandpass.frequency.value = 1650;
+            bandpass.Q.value = 1.35;
+
+            const gainNode = radioAudioCtx.createGain();
+            gainNode.gain.value = 0;
+
+            source.connect(highpass);
+            highpass.connect(bandpass);
+            bandpass.connect(gainNode);
+            gainNode.connect(radioAudioCtx.destination);
+            source.start(0);
+
+            radioStaticSource = source;
+            radioStaticGain = gainNode;
+            return radioStaticGain;
+        } catch {
+            return null;
+        }
+    }
+
+    function setRadioStaticLevel(level, rampSeconds = 0.025) {
+        if (!radioAudioCtx || !radioStaticGain) return;
+        try {
+            const now = radioAudioCtx.currentTime;
+            const scaledLevel = isRevealed ? level * 0.35 : level;
+            radioStaticGain.gain.cancelScheduledValues(now);
+            radioStaticGain.gain.setTargetAtTime(Math.max(0, scaledLevel), now, Math.max(0.008, rampSeconds));
+        } catch {
+            // Ignoré si le contexte audio est suspendu
+        }
+    }
+
+    function setStutterMutedState(audioEl, muted, staticLevel = 0) {
         isStutterMuted = Boolean(muted);
         if (audioEl) {
             audioEl.muted = isStutterMuted;
@@ -348,6 +457,7 @@
         if (decibelCard) {
             decibelCard.classList.toggle('is-stutter-muted', isStutterMuted);
         }
+        setRadioStaticLevel(staticLevel, isStutterMuted ? 0.015 : 0.03);
     }
 
     function stopStutterLoop(audioEl) {
@@ -355,7 +465,7 @@
             clearTimeout(stutterTimerId);
             stutterTimerId = null;
         }
-        setStutterMutedState(audioEl || currentAudio, false);
+        setStutterMutedState(audioEl || currentAudio, false, 0);
     }
 
     function startStutterLoop(audioEl) {
@@ -364,34 +474,75 @@
             !activeEffects.stutter ||
             !audioEl ||
             currentAudio !== audioEl ||
-            isRevealed ||
             audioEl.paused ||
             audioEl.ended
         ) {
             return;
         }
 
-        function scheduleNext(nextMuted) {
-            const delay = nextMuted ? STUTTER_ON_MS : STUTTER_OFF_MS;
-            stutterTimerId = setTimeout(() => {
-                stutterTimerId = null;
-                if (
-                    !activeEffects.stutter ||
-                    currentAudio !== audioEl ||
-                    isRevealed ||
-                    audioEl.paused ||
-                    audioEl.ended
-                ) {
-                    setStutterMutedState(audioEl, false);
-                    return;
+        ensureRadioStaticEngine();
+
+        // Algorithme de réception radio dégradée « Sous le Tunnel » :
+        // - courts fragments de musique (160–380 ms) avec léger souffle FM en fond
+        // - pertes de signal irrégulières (320–780 ms) remplacées par du grésillement/crépitement
+        // - rafales aléatoires de micro-coupures (65–135 ms) façon réseau qui décroche
+        let glitchBurstRemaining = 0;
+
+        function step(currentlyMuted) {
+            if (
+                !activeEffects.stutter ||
+                currentAudio !== audioEl ||
+                audioEl.paused ||
+                audioEl.ended
+            ) {
+                setStutterMutedState(audioEl, false, 0);
+                return;
+            }
+
+            let delay;
+            if (glitchBurstRemaining > 0) {
+                glitchBurstRemaining -= 1;
+                const nextMuted = !currentlyMuted;
+                const level = nextMuted ? 0.2 : 0.06;
+                setStutterMutedState(audioEl, nextMuted, level);
+                delay = randomBetween(65, 135);
+                stutterTimerId = setTimeout(() => {
+                    stutterTimerId = null;
+                    step(nextMuted);
+                }, delay);
+                return;
+            }
+
+            if (!currentlyMuted) {
+                // Passage en perte de signal (silence musique + grésillement radio)
+                const staticIntensity = 0.15 + Math.random() * 0.09;
+                setStutterMutedState(audioEl, true, staticIntensity);
+                delay = randomBetween(320, 780);
+                // 35 % de chance d'enchaîner sur une rafale de micro-coupures au retour du signal
+                if (Math.random() < 0.35) {
+                    glitchBurstRemaining = randomBetween(2, 5);
                 }
-                setStutterMutedState(audioEl, nextMuted);
-                scheduleNext(!nextMuted);
-            }, delay);
+                stutterTimerId = setTimeout(() => {
+                    stutterTimerId = null;
+                    step(true);
+                }, delay);
+            } else {
+                // Bref retour du signal musical (160–380 ms) avec léger souffle résiduel
+                setStutterMutedState(audioEl, false, 0.035);
+                delay = randomBetween(160, 380);
+                stutterTimerId = setTimeout(() => {
+                    stutterTimerId = null;
+                    step(false);
+                }, delay);
+            }
         }
 
-        setStutterMutedState(audioEl, false);
-        scheduleNext(true);
+        // Démarre sur un très court fragment audible puis décroche rapidement dans le tunnel
+        setStutterMutedState(audioEl, false, 0.04);
+        stutterTimerId = setTimeout(() => {
+            stutterTimerId = null;
+            step(false);
+        }, randomBetween(220, 380));
     }
 
     function enforceClip5Limit(audioEl) {
@@ -437,10 +588,6 @@
         if (decibelCard) {
             decibelCard.classList.toggle('is-revealed', isRevealed);
             decibelCard.setAttribute('aria-pressed', isRevealed ? 'true' : 'false');
-            decibelCard.setAttribute(
-                'aria-label',
-                isRevealed ? 'Masquer la réponse' : 'Afficher la réponse'
-            );
         }
 
         if (mysteryHint) {
@@ -451,12 +598,6 @@
         }
         if (btnReveal) {
             btnReveal.textContent = isRevealed ? 'Masquer la réponse' : 'Afficher la réponse';
-        }
-
-        if (isRevealed) {
-            stopStutterLoop(currentAudio);
-        } else if (currentAudio && !currentAudio.paused && !currentAudio.ended && activeEffects.stutter) {
-            startStutterLoop(currentAudio);
         }
 
         if (currentAudio && !currentAudio.paused && !currentAudio.ended) {
@@ -473,20 +614,64 @@
     }
 
     function setPlayingState(playing) {
+        const isPlaying = Boolean(playing);
         if (decibelCard) {
-            decibelCard.classList.toggle('is-playing', playing);
+            decibelCard.classList.toggle('is-playing', isPlaying);
+            decibelCard.setAttribute(
+                'aria-label',
+                isPlaying
+                    ? "Mettre en pause l'extrait (ou glisser pour retourner la carte)"
+                    : "Lire l'extrait (ou glisser pour retourner la carte)"
+            );
         }
         if (iconPlay) {
-            iconPlay.hidden = playing;
+            iconPlay.hidden = isPlaying;
         }
         if (iconPause) {
-            iconPause.hidden = !playing;
+            iconPause.hidden = !isPlaying;
         }
         if (btnPlayPause) {
+            btnPlayPause.classList.toggle('is-playing', isPlaying);
             btnPlayPause.setAttribute(
                 'aria-label',
-                playing ? "Mettre en pause l'extrait" : "Lire l'extrait"
+                isPlaying ? "Mettre en pause l'extrait" : "Lire l'extrait"
             );
+        }
+    }
+
+    function syncPlayingState(audioEl) {
+        const target = audioEl || currentAudio;
+        const isActuallyPlaying = Boolean(target && currentAudio === target && !target.paused && !target.ended);
+        setPlayingState(isActuallyPlaying);
+    }
+
+    function togglePlayPause() {
+        if (!currentAudio) return;
+        if (currentAudio.paused || currentAudio.ended) {
+            if (
+                currentAudio.ended ||
+                (activeEffects.clip5 && currentAudio.currentTime >= CLIP5_LIMIT_SECONDS - 0.05)
+            ) {
+                currentAudio.currentTime = 0;
+                if (mysteryHint) {
+                    mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+                }
+            }
+            applyPlaybackRate(currentAudio);
+            const playPromise = currentAudio.play();
+            syncPlayingState(currentAudio);
+            if (playPromise && typeof playPromise.then === 'function') {
+                playPromise
+                    .then(() => {
+                        syncPlayingState(currentAudio);
+                    })
+                    .catch(() => {
+                        syncPlayingState(currentAudio);
+                    });
+            }
+        } else {
+            currentAudio.pause();
+            syncPlayingState(currentAudio);
         }
     }
 
@@ -679,10 +864,10 @@
             applyPlaybackRate(audioEl);
             if (audioEl.paused && !audioEl.ended) {
                 const retryPromise = audioEl.play();
-                if (retryPromise && typeof retryPromise.catch === 'function') {
-                    retryPromise.catch(() => {
-                        setPlayingState(false);
-                    });
+                if (retryPromise && typeof retryPromise.then === 'function') {
+                    retryPromise
+                        .then(() => syncPlayingState(audioEl))
+                        .catch(() => syncPlayingState(audioEl));
                 }
             }
         });
@@ -699,16 +884,21 @@
             if (mysteryHint) {
                 mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
             }
-            setPlayingState(true);
+            syncPlayingState(audioEl);
             startClip5Watcher(audioEl);
             startStutterLoop(audioEl);
+        });
+
+        audioEl.addEventListener('playing', () => {
+            if (currentAudio !== audioEl) return;
+            syncPlayingState(audioEl);
         });
 
         audioEl.addEventListener('pause', () => {
             if (currentAudio !== audioEl) return;
             stopClip5Watcher();
             stopStutterLoop(audioEl);
-            setPlayingState(false);
+            syncPlayingState(audioEl);
         });
 
         audioEl.addEventListener('ended', () => {
@@ -743,6 +933,7 @@
     }
 
     function unlockSharedAudio() {
+        ensureRadioStaticEngine();
         if (isAudioUnlocked) return;
         const audioEl = ensureSharedAudio();
         // Si une piste est déjà en cours, ne pas interrompre sa source
@@ -786,23 +977,34 @@
 
         const nextUrl = activeAudioUrls[activeAudioIdx];
         activeAudioIdx += 1;
-        pendingAutoplayRetry = true;
+        pendingAutoplayRetry = activeAutoplay;
         sharedAudio.src = nextUrl;
         sharedAudio.load();
         applyPlaybackRate(sharedAudio);
 
+        if (!activeAutoplay) {
+            setPlayingState(false);
+            return;
+        }
+
         const playPromise = sharedAudio.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {
-                // Si le flux est encore en cours de chargement, l'événement 'canplay' retentera une fois prêt
-                if (sessionId === playbackSessionId && sharedAudio.paused) {
-                    setPlayingState(false);
-                }
-            });
+        if (playPromise && typeof playPromise.then === 'function') {
+            playPromise
+                .then(() => {
+                    if (sessionId === playbackSessionId) {
+                        syncPlayingState(sharedAudio);
+                    }
+                })
+                .catch(() => {
+                    // Si le flux est encore en cours de chargement, l'événement 'canplay' retentera une fois prêt
+                    if (sessionId === playbackSessionId) {
+                        syncPlayingState(sharedAudio);
+                    }
+                });
         }
     }
 
-    function renderAudioPlayer(audioUrls) {
+    function renderAudioPlayer(audioUrls, options = {}) {
         stopCurrentAudio();
 
         if (!audioUrls.length) {
@@ -815,6 +1017,7 @@
         const sessionId = playbackSessionId;
         activeAudioUrls = audioUrls;
         activeAudioIdx = 0;
+        activeAutoplay = options.autoplay !== false;
 
         audioEl.muted = false;
         try {
@@ -900,9 +1103,48 @@
         }
 
         if (decibelCard) {
-            decibelCard.addEventListener('click', toggleReveal);
+            let swipeStartX = 0;
+            let swipeStartY = 0;
+            let swipeTracking = false;
+            let suppressNextCardClick = false;
+
+            decibelCard.addEventListener('pointerdown', event => {
+                if (event.pointerType === 'mouse' && event.button !== 0) return;
+                swipeStartX = event.clientX;
+                swipeStartY = event.clientY;
+                swipeTracking = true;
+            });
+
+            decibelCard.addEventListener('pointerup', event => {
+                if (!swipeTracking) return;
+                swipeTracking = false;
+                const dx = event.clientX - swipeStartX;
+                const dy = event.clientY - swipeStartY;
+
+                // Glisser horizontalement sur la carte (gauche ou droite) la retourne
+                if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+                    suppressNextCardClick = true;
+                    toggleReveal();
+                }
+            });
+
+            decibelCard.addEventListener('pointercancel', () => {
+                swipeTracking = false;
+            });
+
+            decibelCard.addEventListener('click', () => {
+                if (suppressNextCardClick) {
+                    suppressNextCardClick = false;
+                    return;
+                }
+                togglePlayPause();
+            });
+
             decibelCard.addEventListener('keydown', event => {
                 if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    togglePlayPause();
+                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                     event.preventDefault();
                     toggleReveal();
                 }
@@ -916,29 +1158,7 @@
         });
 
         if (btnPlayPause) {
-            btnPlayPause.addEventListener('click', () => {
-                if (!currentAudio) return;
-                if (currentAudio.paused || currentAudio.ended) {
-                    if (
-                        currentAudio.ended ||
-                        (activeEffects.clip5 && currentAudio.currentTime >= CLIP5_LIMIT_SECONDS - 0.05)
-                    ) {
-                        currentAudio.currentTime = 0;
-                        if (mysteryHint) {
-                            mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
-                        }
-                    }
-                    applyPlaybackRate(currentAudio);
-                    const playPromise = currentAudio.play();
-                    if (playPromise && typeof playPromise.catch === 'function') {
-                        playPromise.catch(() => {
-                            setPlayingState(false);
-                        });
-                    }
-                } else {
-                    currentAudio.pause();
-                }
-            });
+            btnPlayPause.addEventListener('click', togglePlayPause);
         }
 
         if (btnReplay) {
@@ -951,10 +1171,17 @@
                 updateSeekVisual(0, getEffectiveDuration(currentAudio));
                 applyPlaybackRate(currentAudio);
                 const playPromise = currentAudio.play();
-                if (playPromise && typeof playPromise.catch === 'function') {
-                    playPromise.catch(() => {
-                        setPlayingState(false);
-                    });
+                syncPlayingState(currentAudio);
+                startClip5Watcher(currentAudio);
+                startStutterLoop(currentAudio);
+                if (playPromise && typeof playPromise.then === 'function') {
+                    playPromise
+                        .then(() => {
+                            syncPlayingState(currentAudio);
+                        })
+                        .catch(() => {
+                            syncPlayingState(currentAudio);
+                        });
                 }
             });
         }
@@ -1301,8 +1528,14 @@
                 decibelCard.style.setProperty('--card-genre-color', genre.color);
             }
 
+            const isPiegeCard = song['Difficulté'] === 'Piège';
             if (cardDifficulty) {
-                cardDifficulty.hidden = song['Difficulté'] !== 'Piège';
+                cardDifficulty.hidden = !isPiegeCard;
+            }
+            if (isPiegeCard) {
+                applyRandomPiegeEffect();
+            } else {
+                piegeRolledEffect = null;
             }
 
             if (cardYear) {
@@ -1337,7 +1570,7 @@
 
             // Toujours commencer face Mystère pour éviter tout spoiler en blind-test
             if (mysteryHint) {
-                mysteryHint.textContent = DEFAULT_MYSTERY_HINT;
+                mysteryHint.textContent = isPiegeCard ? PIEGE_READY_HINT : DEFAULT_MYSTERY_HINT;
             }
             syncChanceEffectsUI();
             setRevealed(false);
@@ -1354,7 +1587,7 @@
                 song.preview_url_itunes,
                 'fichiers_audio'
             );
-            renderAudioPlayer(audioUrls);
+            renderAudioPlayer(audioUrls, { autoplay: !isPiegeCard });
         } else {
             if (decibelCard) {
                 decibelCard.style.setProperty('--card-genre-color', DEFAULT_GENRE.color);
