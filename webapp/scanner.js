@@ -453,28 +453,55 @@
                 return radioStaticGain;
             }
 
-            // Génère une boucle de 3 secondes de grésillement radio sec, crépitant et légèrement métallique
-            // (sans bruit grave façon « vague »)
+            // Génère une boucle de 4 secondes de vrai grésillement radio organique :
+            // - aucun sinus continu (zéro effet aspirateur)
+            // - aucun souffle grave continu (zéro effet vague)
+            // - tapis radio médium très léger + rafales irrégulières de crépitements secs (« krr-tzk-krrk »)
             const sampleRate = radioAudioCtx.sampleRate;
-            const length = sampleRate * 3;
+            const length = sampleRate * 4;
             const buffer = radioAudioCtx.createBuffer(1, length, sampleRate);
             const channel = buffer.getChannelData(0);
-            let prevWhite = 0;
+
+            let prev = 0;
+            let flutterEnv = 0.5;
+            let flutterTarget = 0.5;
+            let flutterCountdown = 0;
+            let crackleRemaining = 0;
+            let crackleAmp = 0;
 
             for (let i = 0; i < length; i += 1) {
                 const white = Math.random() * 2 - 1;
-                // Différenciateur haute fréquence : retire le souffle sourd façon vague
-                const crisp = (white - prevWhite * 0.65) * 0.42;
-                prevWhite = white;
+                // Léger filtre doux pour éviter le sifflement trop aigu tout en restant sec
+                const filtered = white * 0.65 - prev * 0.35;
+                prev = white;
 
-                // Légère modulation métallique typique d'une interférence radio / GSM
-                const metallic = Math.sin((2 * Math.PI * 2350 * i) / sampleRate) * 0.055 * (0.4 + Math.abs(white));
-                let sample = crisp + metallic;
-
-                // Crépitements secs et rapides (étincelles / parasites radio)
-                if (Math.random() < 0.014) {
-                    sample += (Math.random() * 2 - 1) * 1.15;
+                // Modulation irrégulière d'enveloppe (~8–22 Hz) pour casser tout bruit monotone
+                if (flutterCountdown <= 0) {
+                    flutterTarget = 0.2 + Math.random() * 0.8;
+                    flutterCountdown = Math.floor(sampleRate * (0.045 + Math.random() * 0.085));
                 }
+                flutterCountdown -= 1;
+                flutterEnv += (flutterTarget - flutterEnv) * 0.004;
+
+                // Fond radio très discret
+                let sample = filtered * 0.22 * flutterEnv;
+
+                // Petites rafales de crépitements secs (1 à 4 ms) façon parasite FM / antenne
+                if (crackleRemaining <= 0 && Math.random() < 0.0018) {
+                    crackleRemaining = Math.floor(sampleRate * (0.001 + Math.random() * 0.0035));
+                    crackleAmp = 0.55 + Math.random() * 0.65;
+                }
+                if (crackleRemaining > 0) {
+                    sample += (Math.random() * 2 - 1) * crackleAmp;
+                    crackleAmp *= 0.96;
+                    crackleRemaining -= 1;
+                }
+
+                // Micro-clics isolés façon décharge statique
+                if (Math.random() < 0.0022) {
+                    sample += (Math.random() * 2 - 1) * 0.95;
+                }
+
                 channel[i] = Math.max(-1, Math.min(1, sample));
             }
 
@@ -482,21 +509,23 @@
             source.buffer = buffer;
             source.loop = true;
 
+            // Bande radio large et naturelle (650 Hz – 4200 Hz, sans pic résonant)
             const highpass = radioAudioCtx.createBiquadFilter();
             highpass.type = 'highpass';
-            highpass.frequency.value = 1150;
+            highpass.frequency.value = 650;
+            highpass.Q.value = 0.7;
 
-            const bandpass = radioAudioCtx.createBiquadFilter();
-            bandpass.type = 'bandpass';
-            bandpass.frequency.value = 2850;
-            bandpass.Q.value = 2.6;
+            const lowpass = radioAudioCtx.createBiquadFilter();
+            lowpass.type = 'lowpass';
+            lowpass.frequency.value = 4200;
+            lowpass.Q.value = 0.7;
 
             const gainNode = radioAudioCtx.createGain();
             gainNode.gain.value = 0;
 
             source.connect(highpass);
-            highpass.connect(bandpass);
-            bandpass.connect(gainNode);
+            highpass.connect(lowpass);
+            lowpass.connect(gainNode);
             gainNode.connect(radioAudioCtx.destination);
             source.start(0);
 
